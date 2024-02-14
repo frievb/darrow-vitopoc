@@ -155,11 +155,10 @@ def preprocessing(dataset, metadata):
     -------
 
     """
+    index = dataset.dates
     # make sure target is first column, then all input data
-    target = metadata["target_data"]
     inputparams = metadata["input_data"]
-    list_to_select = [target]
-    list_to_select.extend(inputparams)
+    list_to_select = inputparams
     n_features = len(list_to_select)
     dataset = dataset[list_to_select]
 
@@ -168,12 +167,16 @@ def preprocessing(dataset, metadata):
                                          type_scaling=metadata["prediction_model"]["rescaling"],
                                          metadata=metadata)
 
-    # get inputs and target (estimator and y)
-    estimator, y = datset_to_input_target(dataset=dataset, metadata=metadata)
+    # train test percentage (percentage = % test data) assume timeseries.
+    pct = metadata["train_test_percentage"]
+    ind_test = round(len(dataset.iloc[:,0]) * (1-pct))
+    dataset["dates"] = index
+    train = dataset.iloc[0:ind_test,:]
+    test = dataset.iloc[ind_test:,:]
 
-    # save them to disk (train.parquet and test.parquet)
+    return  train, test, rescale_info
 
-def vito_to_parquet(BASE_DIR,SIM):
+def vito_to_parquet(config):
     """
     format a vito csv data used for a prediction model into something readable by ModelInterfaceV4
 
@@ -185,31 +188,49 @@ def vito_to_parquet(BASE_DIR,SIM):
     metadata = predictions[SIM]
     input_data = pd.read_csv(BASE_DIR / "vito_poc/data/in/{}".format(metadata["temp_input_file"]))
 
+    # get rescaled train and test set for an ANN prediction
+    train, test, rescale_info = preprocessing(dataset=input_data,
+                                                metadata=metadata)
+
     # renaming dict
     column_rename_dict = mapping
 
-    # # new column names
-    # input_data.rename(columns=column_rename_dict, inplace=True)
-
-    # get rescaled train and test set for an ANN prediction
-    train, test = preprocessing(dataset=input_data,
-                                metadata=metadata)
+    # new column names
+    train.rename(columns=column_rename_dict, inplace=True)
+    test.rename(columns=column_rename_dict, inplace=True)
 
     # to RHDHV format
-    for dataset in [train,test]:
-        for col in dataset:
+
+    for key,dataset in {"train":train,"test":test}.items():
+        time = dataset["dates"]
+        dataset.drop(["dates"], axis=1, inplace=True)
+        for col_id,col in enumerate(dataset):
             data = dataset[col]
 
             # colname into ID and TYPE
             id = col.split(":")[0]
             type = col.split(":")[1]
+            value = data
+
+            if col_id == 0:
+                rh_data = pd.DataFrame({"TIME": time,
+                                          "ID": id,
+                                          "VALUE": value,
+                                          "TYPE": type})
+            else:
+                rh_data_append = pd.DataFrame({"TIME": time,
+                                          "ID": id,
+                                          "VALUE": value,
+                                          "TYPE": type})
+                rh_data = rh_data.append(rh_data_append, ignore_index=True)
 
 
 
         # dump to disk
-        rh_data.to_parquet()
-
-
+        if key == "train":
+            rh_data.to_parquet(config.train_data_path)
+        else:
+            rh_data.to_parquet(config.prediction_data_path)
 
 
 def run_pred_onboarding_test():
@@ -228,7 +249,8 @@ def run_pred_onboarding_test():
         predictions_path=BASE_DIR / "vito_poc/data/out/predictions/predictions.parquet",
     )
 
-    vito_to_parquet(BASE_DIR,SIM)
+    vito_to_parquet(config=config)
+
     executor = ExecutorMock(config)
     executor.run_full_flow()
 

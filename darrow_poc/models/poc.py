@@ -375,6 +375,7 @@ class VITOpred:
         model = keras.Model(inputs=inputs, outputs=outputs)
         model.compile(loss='mse', optimizer=keras.optimizers.Adam(), metrics=['mae', 'mse'])
         return model
+
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
         """Train a model.
 
@@ -396,6 +397,10 @@ class VITOpred:
                                 regl2=metadata["prediction_model"]["regl2"],
                                 activation=metadata["prediction_model"]["activation"],
                                 input_dim2=input_dim2)
+
+        # from input data to VITO x_train, y_train
+
+
         # Callback to stop training if validation loss does not improve for 100 epochs.
         early_stop = keras.callbacks.EarlyStopping(monitor='val_loss', patience=100, min_delta=0.01)
         history = model.fit(x_train,
@@ -405,6 +410,9 @@ class VITOpred:
                             validation_split=0.1,
                             verbose=0,
                             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)])
+
+        self._model = model
+
         return history
 
 
