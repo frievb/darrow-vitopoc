@@ -239,6 +239,21 @@ class POCAnomaly:
 
         return model
 
+class NEPOCHLogger(keras.callbacks.Callback):
+    def __init__(self, per_epoch=100):
+        """
+        display: Number of batches to wait before outputting loss
+        """
+        super().__init__()
+        self.seen = 0
+        self.per_epoch = per_epoch
+
+    def on_epoch_end(self, epoch, logs=None):
+        if epoch % self.per_epoch == 0:
+            print('Epoch {}, loss {:.2f}, val_loss {:.2f}, mae {:.2f}, val_mae {:.2f}, mse {:.2f}, val_mse {:.2f}'
+                  .format(epoch, logs['loss'], logs['val_loss'], logs['mae'], logs['val_mae'], logs['mse'],
+                          logs['val_mse']))
+
 class VITOpred:
     model_type_name: str = "vitoprediction"
     # Model category is based on the output of the model.
@@ -250,7 +265,7 @@ class VITOpred:
 
     def __init__(self, target: UnitTag):
         self.target = target
-        # self.metadata = self.load_metadata()
+        self.metadata = self.load_metadata(SIM)
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -326,7 +341,7 @@ class VITOpred:
         model.logger = logger
         return model
 
-    def load_metadata(self):
+    def load_metadata(self,SIM):
         """
 
         Returns
@@ -495,12 +510,9 @@ class VITOpred:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
-        # load metadata again
-        self.load_metadata()
-
         # from input data to VITO x_train, y_train
         x_train, y_train = self.dataset_to_input_target(dataset=input_data,
-                                                  metadata=self.metadata)
+                                                     metadata=self.metadata)
 
         # define model
         model = self.create_model(
@@ -511,7 +523,7 @@ class VITOpred:
                                 regl1=self.metadata["prediction_model"]["regl1"],
                                 regl2=self.metadata["prediction_model"]["regl2"],
                                 activation=self.metadata["prediction_model"]["activation"],
-                                input_dim2=input_dim2)
+                                input_dim2=None)
 
 
 

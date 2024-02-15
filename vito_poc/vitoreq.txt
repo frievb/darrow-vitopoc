@@ -1,0 +1,11 @@
+dill
+geopandas
+matplotlib
+pandas
+python-dotenv
+scikit-learn
+scipy
+statsmodels
+seaborn
+pytest
+pyarrow
