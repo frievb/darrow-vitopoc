@@ -265,7 +265,7 @@ class VITOpred:
 
     def __init__(self, target: UnitTag):
         self.target = target
-        self.metadata = self.load_metadata(SIM)
+        self.load_metadata(SIM)
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -463,40 +463,38 @@ class VITOpred:
 
         """
         # variable input lag for each variable or the same?
-        if type(metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten
-            agg = self.series_to_supervised_variable_lag(dataset[metadata["input_data"]],
-                                                    n_in=metadata["timelag_input"],
-                                                    n_out=metadata["prediction_ahead"],
+        if type(self.metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten
+            agg = self.series_to_supervised_variable_lag(dataset[self.metadata["input_data"]],
+                                                    n_in=self.metadata["timelag_input"],
+                                                    n_out=self.metadata["prediction_ahead"],
                                                     dropnan=True)
-            numb_estimator_cols = sum(metadata["timelag_input"])
-            select_target_col_ind = metadata["prediction_ahead"]
-
+            numb_estimator_cols = sum(self.metadata["timelag_input"])
+            select_target_col_ind = self.metadata["prediction_ahead"]
 
         else:
             # !!! I always assume the target col is the first col in the dataframe, everything after this are the estimators
             agg_estimators = self.series_to_supervised(dataset.iloc[:, 1:],
-                                                  n_in=int(metadata["timelag_input"]),
-                                                  n_out=metadata["prediction_ahead"],
+                                                  n_in=int(self.metadata["timelag_input"]),
+                                                  n_out=self.metadata["prediction_ahead"],
                                                   dropnan=True)
 
             agg_y = self.series_to_supervised(dataset.iloc[:, 0].to_frame(),
-                                         n_in=int(metadata["timelag_input"]),
-                                         n_out=metadata["prediction_ahead"],
+                                         n_in=int(self.metadata["timelag_input"]),
+                                         n_out=self.metadata["prediction_ahead"],
                                          dropnan=True)
 
             # var 1 is always the target (y) - var 2 - n are the input data (estimators)
-            numb_estimator_cols = len(metadata["input_data"]) * int(metadata["timelag_input"])
+            numb_estimator_cols = len(self.metadata["input_data"]) * int(self.metadata["timelag_input"])
             # select_target_col_ind = len(metadata["input_data"])
 
         estimator = agg_estimators.iloc[:, 0: numb_estimator_cols]
-        y = agg_y.iloc[:, int(metadata["timelag_input"]):]
+        y = agg_y.iloc[:, int(self.metadata["timelag_input"]):]
         # if type(metadata["timelag_input"]) is list:
         #     y = y.iloc[:,0 : select_target_col_ind]
         # else:
         #     y = y.iloc[:,::select_target_col_ind]
 
         return estimator, y
-
 
 
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
@@ -511,8 +509,9 @@ class VITOpred:
                 by the infrastructure
         """
         # from input data to VITO x_train, y_train
-        x_train, y_train = self.dataset_to_input_target(dataset=input_data,
-                                                     metadata=self.metadata)
+        unpacked_data = pd.concat(input_data.values(), axis=1)
+        x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data,
+                                                        metadata=self.metadata)
 
         # define model
         model = self.create_model(
