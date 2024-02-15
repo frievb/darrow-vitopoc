@@ -22,6 +22,15 @@ from twinn_ml_interface.objectmodels import (
     WindowViability,
 )
 
+import keras
+from tensorflow.keras import regularizers
+from keras.models import Sequential # for assembling a Neural Network model
+from keras.layers import Dense # adding layers to the Neural Network model
+from keras.layers import LSTM
+from vito_poc.simulation import predictions
+SIM = "vito_poc"
+
+
 from .anomaly_detection import get_anomalies
 from .validation_model import ValidationModel
 
@@ -241,6 +250,7 @@ class VITOpred:
 
     def __init__(self, target: UnitTag):
         self.target = target
+        # self.metadata = self.load_metadata()
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -316,6 +326,15 @@ class VITOpred:
         model.logger = logger
         return model
 
+    def load_metadata(self):
+        """
+
+        Returns
+        -------
+
+        """
+        self.metadata = predictions[SIM]
+
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.
 
@@ -376,6 +395,95 @@ class VITOpred:
         model.compile(loss='mse', optimizer=keras.optimizers.Adam(), metrics=['mae', 'mse'])
         return model
 
+    def series_to_supervised_variable_lag(self, data, n_in=1, n_out=1, dropnan=True):
+        n_vars = 1 if type(data) is list else data.shape[1]
+        df = pd.DataFrame(data)
+        newdf = pd.DataFrame()
+        # input sequence (t-n, ... t-1)
+        for feat_ind, feature in enumerate(data):
+            for i in range(n_in[feat_ind], 0, -1):
+                newdf['var{}(t-{})'.format(feat_ind + 1, i)] = df.iloc[:, feat_ind].shift(i)
+        # forecast sequence (t, t+1, ... t+n)
+        for feat_ind, feature in enumerate(data):
+            for i in range(0, n_out):
+                if i == 0:
+                    newdf['var{}(t)'.format(feat_ind + 1)] = df.iloc[:, feat_ind].shift(-i)
+                else:
+                    newdf['var{}(t+{})'.format(feat_ind + 1, i)] = df.iloc[:, feat_ind].shift(-i)
+        # put it all together
+        agg = newdf
+        # drop rows with NaN values
+        if dropnan:
+            agg.dropna(inplace=True)
+        return agg
+
+    def series_to_supervised(self,data, n_in=1, n_out=1, dropnan=True):
+        n_vars = 1 if type(data) is list else data.shape[1]
+        df = pd.DataFrame(data)
+        cols, names = list(), list()
+        # input sequence (t-n, ... t-1)
+        for i in range(n_in, 0, -1):
+            cols.append(df.shift(i))
+            names += [('var%d(t-%d)' % (j + 1, i)) for j in range(n_vars)]
+        # forecast sequence (t, t+1, ... t+n)
+        for i in range(0, n_out):
+            cols.append(df.shift(-i))
+            if i == 0:
+                names += [('var%d(t)' % (j + 1)) for j in range(n_vars)]
+            else:
+                names += [('var%d(t+%d)' % (j + 1, i)) for j in range(n_vars)]
+        # put it all together
+        agg = pd.concat(cols, axis=1)
+        agg.columns = names
+        # drop rows with NaN values
+        if dropnan:
+            agg.dropna(inplace=True)
+        return agg
+
+    def dataset_to_input_target(self,dataset,metadata):
+        """
+        from ModelInterfacev4 to workable x_train and y_train dataframes for a keras ANN model
+        Returns
+        -------
+
+        """
+        # variable input lag for each variable or the same?
+        if type(metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten
+            agg = self.series_to_supervised_variable_lag(dataset[metadata["input_data"]],
+                                                    n_in=metadata["timelag_input"],
+                                                    n_out=metadata["prediction_ahead"],
+                                                    dropnan=True)
+            numb_estimator_cols = sum(metadata["timelag_input"])
+            select_target_col_ind = metadata["prediction_ahead"]
+
+
+        else:
+            # !!! I always assume the target col is the first col in the dataframe, everything after this are the estimators
+            agg_estimators = self.series_to_supervised(dataset.iloc[:, 1:],
+                                                  n_in=int(metadata["timelag_input"]),
+                                                  n_out=metadata["prediction_ahead"],
+                                                  dropnan=True)
+
+            agg_y = self.series_to_supervised(dataset.iloc[:, 0].to_frame(),
+                                         n_in=int(metadata["timelag_input"]),
+                                         n_out=metadata["prediction_ahead"],
+                                         dropnan=True)
+
+            # var 1 is always the target (y) - var 2 - n are the input data (estimators)
+            numb_estimator_cols = len(metadata["input_data"]) * int(metadata["timelag_input"])
+            # select_target_col_ind = len(metadata["input_data"])
+
+        estimator = agg_estimators.iloc[:, 0: numb_estimator_cols]
+        y = agg_y.iloc[:, int(metadata["timelag_input"]):]
+        # if type(metadata["timelag_input"]) is list:
+        #     y = y.iloc[:,0 : select_target_col_ind]
+        # else:
+        #     y = y.iloc[:,::select_target_col_ind]
+
+        return estimator, y
+
+
+
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
         """Train a model.
 
@@ -387,18 +495,24 @@ class VITOpred:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
+        # load metadata again
+        self.load_metadata()
+
+        # from input data to VITO x_train, y_train
+        x_train, y_train = self.dataset_to_input_target(dataset=input_data,
+                                                  metadata=self.metadata)
+
         # define model
         model = self.create_model(
                              input_dim=x_train.shape[1],
-                                output_dim=metadata["prediction_model"]["output_dim"],
-                                hidden_layers=metadata["prediction_model"]["hidden_layers"],
-                                neurons=metadata["prediction_model"]["neurons"],
-                                regl1=metadata["prediction_model"]["regl1"],
-                                regl2=metadata["prediction_model"]["regl2"],
-                                activation=metadata["prediction_model"]["activation"],
+                                output_dim=self.metadata["prediction_model"]["output_dim"],
+                                hidden_layers=self.metadata["prediction_model"]["hidden_layers"],
+                                neurons=self.metadata["prediction_model"]["neurons"],
+                                regl1=self.metadata["prediction_model"]["regl1"],
+                                regl2=self.metadata["prediction_model"]["regl2"],
+                                activation=self.metadata["prediction_model"]["activation"],
                                 input_dim2=input_dim2)
 
-        # from input data to VITO x_train, y_train
 
 
         # Callback to stop training if validation loss does not improve for 100 epochs.
