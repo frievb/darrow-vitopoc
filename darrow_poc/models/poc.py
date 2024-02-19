@@ -1,9 +1,14 @@
 from os import PathLike
+import os
 from pathlib import Path
+import datetime
+import random
 
 import dill as pickle
 import numpy as np
 import pandas as pd
+from matplotlib import pyplot as plt
+from sklearn.metrics import mean_squared_error
 
 from twinn_ml_interface.input_data import InputData
 from twinn_ml_interface.interface import ModelInterfaceV4
@@ -540,7 +545,221 @@ class VITOpred:
 
         return history
 
+    def flatten_results_with_lag_timeseries(self,y_predict, ref, predahead):
+        """
 
+        :return:
+        """
+        new_y_predict = []
+        new_ref = []
+        timestamp4plot = []
+        lst = list(range(len(y_predict.index)))
+        lst = lst[0::predahead]
+        for ind in lst:
+            new_y_predict.append(y_predict.iloc[ind, :].values)
+            new_ref.append(ref.iloc[ind, :].values)
+            timestamp4plot.append([(ref.index[ind] + datetime.timedelta(minutes=60 * x)) for x in
+                                   range(predahead)])  # todo 60 is hardcoded
+        timestamp4plot_flat = [item for sublist in timestamp4plot for item in sublist]
+        new_y_predict = [item for sublist in new_y_predict for item in sublist]
+        new_y_predict_flat = pd.DataFrame(new_y_predict, index=timestamp4plot_flat)
+        new_ref = pd.DataFrame(new_ref)
+        new_ref_flat = pd.DataFrame(new_ref.values.flatten(), index=timestamp4plot_flat)
+        predictdata = new_y_predict_flat
+        targetdata = new_ref_flat
+
+        return [predictdata, targetdata]
+
+    def flatten_results_with_lag_timeseries_random(self,y_predict, ref, predahead):
+        """
+
+        :return:
+        """
+        lst = list(range(len(y_predict.index)))
+        new_y_predict = []
+        new_ref = []
+        timestamp4plot = []
+        for ind, _ in enumerate(lst):
+            time_ind = ref.index[ind]
+            new_curr_timeind = [(ref.index[ind] + datetime.timedelta(minutes=30 * x)) for x in range(predahead)]
+            timestamp4plot.append(new_curr_timeind)  # todo
+            new_ref.append(list(ref.iloc[ind, :].values))
+            new_y_predict.append(list(y_predict.iloc[ind, :].values))
+        temp_pred = [item for sublist in new_y_predict for item in sublist]
+        temp_y = [item for sublist in new_ref for item in sublist]
+        timestamp4plot = [item for sublist in timestamp4plot for item in sublist]
+        new_y_predict_flat = pd.DataFrame(temp_pred, index=timestamp4plot).sort_index()
+        new_ref_flat = pd.DataFrame(temp_y, index=timestamp4plot).sort_index()
+        predictdata = new_y_predict_flat
+        targetdata = new_ref_flat
+
+
+        return [predictdata, targetdata]
+
+    def plot_batch_trend_results(self,dataconcat, pred_batch_label):
+
+        # load data
+        dataconcat["label"] = pred_batch_label
+        print("start plotting the trend of the batches")
+        # loop over 48 interval labels
+        tar_data_trends = []
+        pred_data_trends = []
+        for btch in range(max(pred_batch_label)):
+            # get the sub df
+            sub_data = dataconcat[dataconcat["label"] == btch]
+
+            # select first and last
+            pred_date = [sub_data["prediction"].iloc[0],
+                         sub_data["prediction"].iloc[len(sub_data["prediction"]) - 1]]
+            tar_date = [sub_data["targets"].iloc[0],
+                        sub_data["targets"].iloc[len(sub_data["targets"]) - 1]]
+            # get data of these for both target and pred
+            # calculate difference
+            tar_diff = tar_date[1] - tar_date[0]
+            pred_diff = pred_date[1] - pred_date[0]
+
+            # store in list
+            tar_data_trends.append(tar_diff)
+            pred_data_trends.append(pred_diff)
+
+        # 1:1 plot
+        plt.figure()
+        plt.scatter(pred_data_trends, tar_data_trends)
+        plt.xlabel("predictions")
+        plt.ylabel("targets")
+        max_pred = np.max(pred_data_trends)
+        max_test = np.max(tar_data_trends)
+        min_pred = np.min(pred_data_trends)
+        min_test = np.min(tar_data_trends)
+        plt.plot([min_pred, max_pred], [min_test, max_test])
+        plt.title('Difference in first and last value of 24h prediction batch')
+        plt.show()
+
+    def scatter_prediction(self,y_predict, ref, filename, metadata, saveplot=False, plot_lag_correction=False, predahead=0):
+        """
+
+        :return:
+        """
+        if plot_lag_correction:
+            if metadata["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(y_predict, ref,
+                                                                                metadata["prediction_model"][
+                                                                                    "output_dim"])
+            elif metadata["prediction_model"]["splitdata"] == "random":
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_random(y_predict, ref,
+                                                                                       metadata["prediction_model"][
+                                                                                           "output_dim"])
+
+        else:
+            predictdata = y_predict
+            if isinstance(ref, np.ndarray):
+                targetdata = pd.DataFrame(ref)
+            else:
+                targetdata = ref
+        resultplot = pd.concat([predictdata, targetdata], axis=1)
+
+        # todo weg
+        resultplot["time"] = np.arange(len(resultplot))
+
+        # figure
+        if metadata["prediction_ahead"] > 1:
+            plotcol = resultplot["time"]
+            a_frac = 0.2
+        else:
+            plotcol = 'k'
+            a_frac = 1
+        fig = plt.figure(figsize=(9, 9))
+        plt.scatter(resultplot.iloc[:, 0],
+                    resultplot.iloc[:, 1],
+                    alpha=a_frac,
+                    c=plotcol)
+        if metadata["prediction_ahead"] > 1:
+            plt.colorbar(label="time", orientation="horizontal")
+        max_pred = np.max(resultplot.iloc[:, 0])
+        max_test = np.max(resultplot.iloc[:, 1])
+        plt.plot([0, max_pred], [0, max_test])
+        plt.xlabel("Prediction")
+        plt.ylabel("Target data")
+
+        rsmecalc = mean_squared_error(resultplot.iloc[:, 0], resultplot.iloc[:, 1], squared=False)
+        rsmecalc = round(np.mean(rsmecalc), 2)
+        plt.title("{} \n Performance on the test set. RSME = {}".format(filename, rsmecalc))
+        plt.show()
+        if saveplot:
+            figpath = os.path.join(metadata["fig_dir"], filename)
+            fig.savefig(figpath)
+
+    def plot_model_performance(self,y_predict, ref, filename, metadata, saveplot=False, plot_lag_correction=False,
+                               predahead=0, targetname=None, label_pred_batch=False):
+        if plot_lag_correction:
+            if metadata["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(y_predict, ref,
+                                                                                metadata["prediction_model"][
+                                                                                    "output_dim"])
+            elif metadata["prediction_model"]["splitdata"] == "random":
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_random(y_predict, ref,
+                                                                                       metadata["prediction_model"][
+                                                                                           "output_dim"])
+
+        else:
+            predictdata = y_predict
+            if isinstance(ref, np.ndarray):
+                targetdata = pd.DataFrame(ref)
+            else:
+                targetdata = ref
+
+        # optional: add label for the prediction batch
+        num_batch = int(len(predictdata) / metadata["prediction_ahead"])
+        pred_batch_label = random.sample(range(0, num_batch), num_batch)
+        pred_batch_label = np.repeat(pred_batch_label, metadata["prediction_ahead"])
+
+        fig = plt.figure(figsize=(12, 5))
+        dataconcat = pd.concat([predictdata, targetdata], axis=1)
+        # temp mask
+        # mask = (dataconcat.index > "2021-01-01") & (dataconcat.index <= "2021-01-03")
+        # dataconcat = dataconcat.loc[mask]
+        dataconcat.columns = ["prediction", "targets"]
+
+        if label_pred_batch:
+            plt.scatter(dataconcat.index,
+                        dataconcat["prediction"],
+                        label="prediction",
+                        c=pred_batch_label,
+                        cmap="Pastel1")
+        else:
+            plt.scatter(dataconcat.index, dataconcat["prediction"], label="prediction")
+        plt.scatter(dataconcat.index, dataconcat["targets"], label="target")
+        plt.xlabel("time")
+        plt.ylabel(targetname)
+        plt.legend()
+
+        # if saveplot:
+        #     figpath = os.path.join(metadata['fig_dir'], filename)
+        #     fig.savefig(figpath)
+        # else:
+        plt.show()
+
+        if metadata["plot_trend_batch_preds"]:
+            self.plot_batch_trend_results(dataconcat, pred_batch_label)
+
+    def timeseries_to_dump(self, predictdata):
+        """
+        convert a single pd dataframe with predictions into a list
+        change the column name to the official darrow name (fe. stah:discharge)
+
+
+        Parameters
+        ----------
+        predictdata
+
+        Returns
+        -------
+
+        """
+        predictdata.columns = [self.target]
+        predictdata = list(predictdata)
+
+        return predictdata
 
     def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
@@ -553,13 +772,62 @@ class VITOpred:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
-        target_channel = str(self.target)
-        model = self._model
-        X = pd.concat(input_data.values(), axis=1)
-        predictions = model.predict(X, target_channel)
-        anomalies = get_anomalies(predictions, X, target_channel)
+        # from input data to VITO x_train, y_train
+        unpacked_data = pd.concat(input_data.values(), axis=1)
+        x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data,
+                                                        metadata=self.metadata)
 
-        return [pd.DataFrame({target_channel: anomalies})], None
+        # predict
+        model = self._model
+        y_predict = pd.DataFrame(model.predict(x_test))
+
+        # test plots
+        self.scatter_prediction(y_predict=y_predict,
+                                ref=y_test,
+                                filename="temp",
+                                metadata=self.metadata,
+                                saveplot=False,
+                                plot_lag_correction=True,
+                                predahead=self.metadata["prediction_model"]["output_dim"])
+
+        plot_lag_correction = False
+        if self.metadata["prediction_ahead"] > 1:
+            plot_lag_correction = True
+        self.plot_model_performance(y_predict,
+                               y_test,
+                               filename="temp",
+                               metadata=self.metadata,
+                               saveplot=self.metadata["save_plot"],
+                               plot_lag_correction=plot_lag_correction,
+                               predahead=self.metadata["prediction_model"]["output_dim"],
+                               targetname=self.metadata["target_type"],
+                               label_pred_batch=True)
+
+        # prediction metric
+        # prediction_mse = prediction_metric(y_predict,y_test)
+        plot_lag_correction = False
+        if self.metadata["prediction_ahead"] > 1:
+            plot_lag_correction = True
+        if plot_lag_correction:
+            if self.metadata["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(y_predict, y_test,
+                                                                                self.metadata["prediction_model"][
+                                                                                    "output_dim"])
+            elif self.metadata["prediction_model"]["splitdata"] == "random":
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_random(y_predict, y_test,
+                                                                                       self.metadata["prediction_model"][
+                                                                                           "output_dim"])
+
+        else:
+            predictdata = y_predict
+            targetdata = y_test
+        resultplot = pd.concat([predictdata, targetdata], axis=1)
+        rsmecalc = mean_squared_error(resultplot.iloc[:, 0], resultplot.iloc[:, 1], squared=False)
+
+        # prep results for data dump
+        predictdata = self.timeseries_to_dump(predictdata)
+
+        return predictdata, None
 
     def dump(self, foldername: PathLike, filename: str) -> None:
         """
