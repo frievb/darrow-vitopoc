@@ -33,6 +33,7 @@ from keras.models import Sequential # for assembling a Neural Network model
 from keras.layers import Dense # adding layers to the Neural Network model
 from keras.layers import LSTM
 from vito_poc.simulation import predictions
+from vito_poc.translations import mapping
 SIM = "vito_poc"
 
 
@@ -467,6 +468,13 @@ class VITOpred:
         -------
 
         """
+        # darrow poc specific
+        # add target to the dataset (it becomes the first column)
+        translated_target = mapping[self.metadata["target_data"]]
+        dataset_target = dataset[translated_target]
+        dataset.insert(0,translated_target + "_target", dataset_target)
+        self.target_from_prediction = translated_target
+
         # variable input lag for each variable or the same?
         if type(self.metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten
             agg = self.series_to_supervised_variable_lag(dataset[self.metadata["input_data"]],
@@ -529,8 +537,6 @@ class VITOpred:
                                 activation=self.metadata["prediction_model"]["activation"],
                                 input_dim2=None)
 
-
-
         # Callback to stop training if validation loss does not improve for 100 epochs.
         early_stop = keras.callbacks.EarlyStopping(monitor='val_loss', patience=100, min_delta=0.01)
         history = model.fit(x_train,
@@ -569,6 +575,7 @@ class VITOpred:
         targetdata = new_ref_flat
 
         return [predictdata, targetdata]
+
 
     def flatten_results_with_lag_timeseries_random(self,y_predict, ref, predahead):
         """
@@ -756,10 +763,11 @@ class VITOpred:
         -------
 
         """
-        predictdata.columns = [self.target]
-        predictdata = list(predictdata)
+        predictdata.columns = [self.target_from_prediction]
+        predictdata_list = []
+        predictdata_list.append(predictdata)
 
-        return predictdata
+        return predictdata_list
 
     def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
