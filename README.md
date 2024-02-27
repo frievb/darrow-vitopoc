@@ -2,12 +2,24 @@
 
 A proof of concept implementation of a VITO model with `ModelInterfaceV4` to test the onboarding onto the DARROW platform.
 
-Notes:
-- Made a new folder called vito_poc
-- My “onboarding” script is in vito_poc\pred_model.py
-- You can see I added a VITOpred class inside darrow_poc\mocks\poc.py, this is where I did most of the “heavy lifting”
-- Some functions are in vito_poc\pred_model.py however, for the creation of the train and test.parquet files, but this can be changed if needed.
-- I also tried to run the unit tests in vito_poc\test_pred_model.py, but unit testing is something I have never done before so I’m not sure how to approach this 😊
-- Vito_poc\simulation.py contains all my metadata I use for the ANN etc
-- Vito_poc\readme.md and vitoreq.txt can guide you how I set up my environment + packages
--
+# Getting started
+
+* conda/pip venv python 3.10 (Maarten used conda)
+* clone https://github.com/RoyalHaskoningDHV/twinn-ml-interface
+* clone https://github.com/RoyalHaskoningDHV/annotation-protocol
+* clone https://github.com/RoyalHaskoningDHV/darrow-poc
+
+* first install annotation-protocol:
+  * go to terminal
+  * activate conda/pip venv
+
+  ```
+  cd .\path\to\annotation-protocol
+  pip install .
+  cd .\path\to\twinn-ml-interface
+  pip install .
+  cd .\path\to\darrow-poc
+  pip install .
+  ```
+
+* install requirements: ```conda install --file requirements.txt```

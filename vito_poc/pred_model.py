@@ -8,7 +8,6 @@ from darrow_poc.mocks import LocalConfig, ExecutorMock
 from vito_poc.simulation import predictions
 from vito_poc.translations import mapping
 from sklearn.preprocessing import MinMaxScaler
-from scipy.stats import boxcox
 
 
 logging.basicConfig(level=logging.INFO)
