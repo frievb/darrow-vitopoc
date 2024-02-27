@@ -166,3 +166,5 @@ cython_debug/
 output/predictions/*.parquet
 notebooks
 *ipynb
+
+.idea

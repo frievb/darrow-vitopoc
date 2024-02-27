@@ -36,12 +36,6 @@ from vito_poc.simulation import predictions
 from vito_poc.translations import mapping
 SIM = "vito_poc"
 
-
-from .anomaly_detection import get_anomalies
-from .validation_model import ValidationModel
-
-
-class POCAnomaly:
     model_type_name: str = "pocanomaly"
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.ANOMALY

@@ -3,13 +3,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from darrow_poc.models.poc import POCAnomaly, VITOpred
+from vito_poc.models.poc import VITOpred
 from darrow_poc.mocks import LocalConfig, ExecutorMock
 from vito_poc.simulation import predictions
 from vito_poc.translations import mapping
 from sklearn.preprocessing import MinMaxScaler
-
-import unittest
+from scipy.stats import boxcox
 
 
 logging.basicConfig(level=logging.INFO)
@@ -32,15 +31,15 @@ def rescale_data(dataset, type_scaling, metadata):
         scaler_inputs = MinMaxScaler()
         rescaled_data = scaler_inputs.fit_transform(dataset)
         rescale_info = scaler_inputs
-        dataset.loc[:,:] = rescaled_data
+        dataset.loc[:, :] = rescaled_data
 
     elif type_scaling == "boxcox":
-        rescale_info = [] # becomes a list
+        rescale_info = []  # becomes a list
         bcmax = []
         bcmin = []
         bcmax2 = []
         bcmin2 = []
-        for it,col in enumerate(dataset):
+        for it, col in enumerate(dataset):
             data = dataset[col].to_numpy()
             data, lambdaval, bcmax_val, bcmin_val, bcmax_val2, bcmin_val2 = rescale_boxcox(data)
             rescale_info.append(lambdaval)
@@ -54,8 +53,8 @@ def rescale_data(dataset, type_scaling, metadata):
 
         rescale_info = [rescale_info] + [bcmax] + [bcmin] + [bcmax2] + [bcmin2]
 
-
     return dataset, rescale_info
+
 
 def preprocessing(dataset, metadata):
     """
@@ -74,22 +73,23 @@ def preprocessing(dataset, metadata):
     # make sure target is first column, then all input data
     inputparams = metadata["input_data"]
     list_to_select = inputparams
-    n_features = len(list_to_select)
+    len(list_to_select)
     dataset = dataset[list_to_select]
 
     # rescale data
-    dataset, rescale_info = rescale_data(dataset=dataset,
-                                         type_scaling=metadata["prediction_model"]["rescaling"],
-                                         metadata=metadata)
+    dataset, rescale_info = rescale_data(
+        dataset=dataset, type_scaling=metadata["prediction_model"]["rescaling"], metadata=metadata
+    )
 
     # train test percentage (percentage = % test data) assume timeseries.
     pct = metadata["train_test_percentage"]
-    ind_test = round(len(dataset.iloc[:,0]) * (1-pct))
+    ind_test = round(len(dataset.iloc[:, 0]) * (1 - pct))
     dataset["dates"] = index
-    train = dataset.iloc[0:ind_test,:]
-    test = dataset.iloc[ind_test:,:]
+    train = dataset.iloc[0:ind_test, :]
+    test = dataset.iloc[ind_test:, :]
 
-    return  train, test, rescale_info
+    return train, test, rescale_info
+
 
 def vito_to_parquet(config):
     """
@@ -104,8 +104,7 @@ def vito_to_parquet(config):
     input_data = pd.read_csv(BASE_DIR / "vito_poc/data/in/{}".format(metadata["temp_input_file"]))
 
     # get rescaled train and test set for an ANN prediction
-    train, test, rescale_info = preprocessing(dataset=input_data,
-                                                metadata=metadata)
+    train, test, rescale_info = preprocessing(dataset=input_data, metadata=metadata)
 
     # renaming dict
     column_rename_dict = mapping
@@ -116,10 +115,10 @@ def vito_to_parquet(config):
 
     # to RHDHV format
 
-    for key,dataset in {"train":train,"test":test}.items():
+    for key, dataset in {"train": train, "test": test}.items():
         time = dataset["dates"]
         dataset.drop(["dates"], axis=1, inplace=True)
-        for col_id,col in enumerate(dataset):
+        for col_id, col in enumerate(dataset):
             data = dataset[col]
 
             # colname into ID and TYPE
@@ -128,18 +127,10 @@ def vito_to_parquet(config):
             value = data
 
             if col_id == 0:
-                rh_data = pd.DataFrame({"TIME": pd.to_datetime(time),
-                                          "ID": id,
-                                          "VALUE": value,
-                                          "TYPE": type})
+                rh_data = pd.DataFrame({"TIME": pd.to_datetime(time), "ID": id, "VALUE": value, "TYPE": type})
             else:
-                rh_data_append = pd.DataFrame({"TIME": pd.to_datetime(time),
-                                          "ID": id,
-                                          "VALUE": value,
-                                          "TYPE": type})
+                rh_data_append = pd.DataFrame({"TIME": pd.to_datetime(time), "ID": id, "VALUE": value, "TYPE": type})
                 rh_data = rh_data.append(rh_data_append, ignore_index=True)
-
-
 
         # dump to disk
         if key == "train":

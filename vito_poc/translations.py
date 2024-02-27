@@ -10,6 +10,6 @@ mapping = {
     "time_of_day_cos": "screw2:time_of_day_cos",
     "day_of_week_cos": "screw2:day_of_week_cos",
     "day_of_year_cos": "screw2:day_of_year_cos",
-    "dwf":"screw2:dwf",
-    "precip_prediction": "screw2:precipitation_prediction"
+    "dwf": "screw2:dwf",
+    "precip_prediction": "screw2:precipitation_prediction",
 }
