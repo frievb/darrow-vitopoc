@@ -3,13 +3,13 @@ requires = ["setuptools"]
 build-backend = "setuptools.build_meta"
 
 [project.urls]
-homepage = "https://github.com/RoyalHaskoningDHV/twinn-ml-example"
-issues = "https://github.com/RoyalHaskoningDHV/twinn-ml-example/issues"
-discussions = "https://github.com/RoyalHaskoningDHV/twinn-ml-example/discussions"
+homepage = "https://github.com/RoyalHaskoningDHV/vito-poc"
+issues = "https://github.com/RoyalHaskoningDHV/vito-poc/issues"
+discussions = "https://github.com/RoyalHaskoningDHV/vito-poc/discussions"
 
 [project]
-name = "darrow-poc"
-description = "Proof of concept for twinn-ml-interface with model pipeline for predicting water throughput in ruhr river."
+name = "vito-poc"
+description = "Proof of concept for VITO model."
 readme = "README.md"
 requires-python = ">=3.10,<3.11"
 license = {text = "MIT"}

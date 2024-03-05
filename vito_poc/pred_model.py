@@ -1,10 +1,9 @@
 import logging
+from os import PathLike
 from pathlib import Path
 
 import pandas as pd
 
-from vito_poc.models.poc import VITOpred
-from darrow_poc.mocks import LocalConfig, ExecutorMock
 from vito_poc.simulation import predictions
 from vito_poc.translations import mapping
 from sklearn.preprocessing import MinMaxScaler
@@ -90,7 +89,7 @@ def preprocessing(dataset, metadata):
     return train, test, rescale_info
 
 
-def vito_to_parquet(config):
+def vito_to_parquet(config, input_data_path: PathLike):
     """
     format a vito csv data used for a prediction model into something readable by ModelInterfaceV4
 
@@ -100,7 +99,7 @@ def vito_to_parquet(config):
     """
     # load input
     metadata = predictions[SIM]
-    input_data = pd.read_csv(BASE_DIR / "vito_poc/data/in/{}".format(metadata["temp_input_file"]))
+    input_data = pd.read_csv(input_data_path)
 
     # get rescaled train and test set for an ANN prediction
     train, test, rescale_info = preprocessing(dataset=input_data, metadata=metadata)
@@ -136,29 +135,3 @@ def vito_to_parquet(config):
             rh_data.to_parquet(config.train_data_path)
         else:
             rh_data.to_parquet(config.prediction_data_path)
-
-
-def run_pred_onboarding_test():
-    """
-
-    Returns
-    -------
-
-    """
-    config = LocalConfig(
-        model=VITOpred,
-        train_data_path=BASE_DIR / "vito_poc/data/in/train.parquet",
-        prediction_data_path=BASE_DIR / "vito_poc/data/in/test.parquet",
-        model_path=BASE_DIR / "vito_poc/data/interim/models",
-        model_name="poc_model_vito",
-        predictions_path=BASE_DIR / "vito_poc/data/out/predictions/predictions.parquet",
-    )
-
-    vito_to_parquet(config=config)
-
-    executor = ExecutorMock(config)
-    executor.run_full_flow()
-
-
-if __name__ == "__main__":
-    run_pred_onboarding_test()

@@ -171,3 +171,4 @@ notebooks
 !inflow_input_pre_dwf.csv
 
 *.parquet
+data/*

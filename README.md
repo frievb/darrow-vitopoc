@@ -23,3 +23,9 @@ A proof of concept implementation of a VITO model with `ModelInterfaceV4` to tes
   ```
 
 * install requirements: ```conda install --file requirements.txt```
+
+# Hierarchy
+
+The preliminary hierarchy for the proof of concept is very simple. It consists of only one unit, which has three tags associated with it:
+
+![Hierarchy](./images/hierarchy.png)
