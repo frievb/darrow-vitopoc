@@ -1,7 +1,12 @@
 # Changelog
 
-## Version 0.1.1
-- Implement changes from `ModelInterfaceV4` Version 0.2.4 (add `Configuration` and `MetaDataLogger` to `load` method)
+## Version 0.0.2
 
-## Version 0.1.0
-- Initial version of DARROW-POC
+- Remove `darrow-poc` code
+- Refactor tests
+- Update `requirements.txt`
+- Update `README.md`
+
+## Version 0.0.1
+
+Initial version of `vito-poc`. Works with Mock-executors and passes `isinstance` check with `ModelInterfaceV4`.

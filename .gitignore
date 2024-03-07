@@ -166,3 +166,9 @@ cython_debug/
 output/predictions/*.parquet
 notebooks
 *ipynb
+
+.idea
+!inflow_input_pre_dwf.csv
+
+*.parquet
+data/*

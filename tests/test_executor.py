@@ -1,8 +1,10 @@
 import logging
 from pathlib import Path
 
-from darrow_poc.models.poc import POCAnomaly
 from darrow_poc.mocks import LocalConfig, ExecutorMock
+
+from vito_poc.models.poc import VITOpred
+from vito_poc.pred_model import vito_to_parquet
 
 import unittest
 
@@ -17,13 +19,16 @@ BASE_DIR = Path(__file__).parent.parent
 class TestModelWithLocalExecutor(unittest.TestCase):
     def test_model_with_local_executor(self):
         config = LocalConfig(
-            POCAnomaly,
-            BASE_DIR / "tests/testing_data/train.parquet",
-            BASE_DIR / "tests/testing_data/test.parquet",
-            BASE_DIR / "output/models",
-            "poc_model",
-            BASE_DIR / "output/predictions/predictions.parquet",
+            model=VITOpred,
+            train_data_path=BASE_DIR / "tests/testing_data/in/train.parquet",
+            prediction_data_path=BASE_DIR / "tests/testing_data/in/test.parquet",
+            model_path=BASE_DIR / "tests/testing_data/interim/models",
+            model_name="poc_model_vito",
+            predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",
         )
+        input_data_path = BASE_DIR / "tests/testing_data/in/inflow_input_pre_dwf.csv"
+        vito_to_parquet(config, input_data_path)
+
         executor = ExecutorMock(config)
         executor.run_full_flow()
         assert True
