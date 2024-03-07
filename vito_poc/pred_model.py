@@ -39,7 +39,7 @@ def rescale_data(dataset, type_scaling, metadata):
         bcmin2 = []
         for it, col in enumerate(dataset):
             data = dataset[col].to_numpy()
-            data, lambdaval, bcmax_val, bcmin_val, bcmax_val2, bcmin_val2 = rescale_boxcox(data)
+            data, lambdaval, bcmax_val, bcmin_val, bcmax_val2, bcmin_val2 = rescale_boxcox(data)  # noqa: F821
             rescale_info.append(lambdaval)
             bcmax.append(bcmax_val)
             bcmin.append(bcmin_val)

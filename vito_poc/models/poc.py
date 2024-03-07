@@ -165,6 +165,8 @@ class VITOpred:
             InputData: Preprocessed input data.
 
         """
+        # TODO: Probably the things now happening in `pred_model.py` should happen here,
+        # but then based on the `input_data`.
         return input_data
 
     def validate_input_data(
@@ -226,7 +228,7 @@ class VITOpred:
         return model
 
     def series_to_supervised_variable_lag(self, data, n_in=1, n_out=1, dropnan=True):
-        1 if type(data) is list else data.shape[1]
+        1 if type(data) is list else data.shape[1]  # noqa: E721
         df = pd.DataFrame(data)
         newdf = pd.DataFrame()
         # input sequence (t-n, ... t-1)
@@ -248,7 +250,7 @@ class VITOpred:
         return agg
 
     def series_to_supervised(self, data, n_in=1, n_out=1, dropnan=True):
-        n_vars = 1 if type(data) is list else data.shape[1]
+        n_vars = 1 if type(data) is list else data.shape[1]  # noqa: E721
         df = pd.DataFrame(data)
         cols, names = list(), list()
         # input sequence (t-n, ... t-1)
@@ -285,7 +287,7 @@ class VITOpred:
         self.target_from_prediction = translated_target
 
         # variable input lag for each variable or the same?
-        if type(self.metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten
+        if type(self.metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten  # noqa: E721
             self.series_to_supervised_variable_lag(
                 dataset[self.metadata["input_data"]],
                 n_in=self.metadata["timelag_input"],
