@@ -15,6 +15,7 @@ logging.getLogger("sam").setLevel(logging.WARNING)
 
 BASE_DIR = Path(__file__).parent.parent
 
+
 class TestModelWithLocalExecutor(unittest.TestCase):
     def test_model_with_local_executor(self):
         config = LocalConfig(
