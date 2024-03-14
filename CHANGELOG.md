@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 0.0.3
+
+- add build pipeline for package and upload to darrow artifacts feed
+
 ## Version 0.0.2
 
 - Remove `darrow-poc` code
