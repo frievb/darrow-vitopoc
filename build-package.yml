@@ -7,8 +7,6 @@ trigger:
     include:
     - vito_poc/_version.py
 
-pr: none
-
 pool:
   vmImage: 'ubuntu-latest'
 
