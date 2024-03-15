@@ -95,6 +95,11 @@ class VITOpred:
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                ],
+            ),
+            DataLabelConfigTemplate(
+                data_level=DataLevel.WEATHER,
+                unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
                 ],
             ),
