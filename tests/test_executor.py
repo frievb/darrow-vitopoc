@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from darrow_poc.mocks import LocalConfig, ExecutorMock
+from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
 from vito_poc.models.poc import VITOpred
 from vito_poc.pred_model import vito_to_parquet
