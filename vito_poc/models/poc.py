@@ -55,7 +55,7 @@ class NEPOCHLogger(keras.callbacks.Callback):
 
 
 class VITOpred:
-    model_type_name: str = "vitoprediction"
+    model_type_name: str = "vitopocforecast"
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
     # Features used to train the model. If not supplied, equal to get_data_config_template().
