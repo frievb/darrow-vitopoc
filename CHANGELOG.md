@@ -6,6 +6,7 @@
 - add `"INSERTION_TIMESTAMP"` to mock data and filter it out in `preprocess`
 - make sure `performance_value` in `train` method is a `float`
 - reduced number of epochs of model to `50` for testing purposes
+- add linting and testing github actions pipeline `validate_pipeline.yml`
 
 ## Version 0.0.3
 
