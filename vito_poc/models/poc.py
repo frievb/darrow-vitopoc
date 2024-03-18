@@ -370,7 +370,7 @@ class VITOpred:
 
         self._model = model
 
-        return history
+        return history, None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
