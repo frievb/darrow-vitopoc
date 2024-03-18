@@ -362,7 +362,7 @@ class VITOpred:
             x_train,
             y_train,
             batch_size=256,
-            epochs=2000,
+            epochs=50,
             validation_split=0.1,
             verbose=0,
             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
