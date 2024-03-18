@@ -169,7 +169,7 @@ class VITOpred:
         # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
         # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
 
-        return input_data
+        return InputData({k: pd.DataFrame(v[k]) for k, v in input_data.items()})
 
     def validate_input_data(
         self,
