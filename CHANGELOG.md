@@ -6,6 +6,7 @@
 - adjust testing data by removing processed data
 - add `"INSERTION_TIMESTAMP"` to mock data and filter it out in `preprocess`
 - make sure `performance_value` in `train` method is a `float`
+- reduced number of epochs of model to `50` for testing purposes
 
 ## Version 0.0.2
 
