@@ -166,7 +166,7 @@ class VITOpred:
         """
         # TODO: Probably the things now happening in `pred_model.py` should happen here,
         # but then based on the `input_data`. Also, all derived data should be created here.
-        # Raw data coming is only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
+        # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
         # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
 
         return input_data

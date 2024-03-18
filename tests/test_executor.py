@@ -26,8 +26,6 @@ class TestModelWithLocalExecutor(unittest.TestCase):
             model_name="poc_model_vito",
             predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",
         )
-        input_data_path = BASE_DIR / "tests/testing_data/in/inflow_input_pre_dwf.csv"
-        vito_to_parquet(config, input_data_path)
 
         executor = ExecutorMock(config)
         executor.run_full_flow()
