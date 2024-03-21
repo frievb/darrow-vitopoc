@@ -8,7 +8,7 @@ issues = "https://github.com/RoyalHaskoningDHV/vito-poc/issues"
 discussions = "https://github.com/RoyalHaskoningDHV/vito-poc/discussions"
 
 [project]
-name = "vito-poc"
+name = "darrow_vitopoc"
 description = "Proof of concept for VITO model."
 readme = "README.md"
 requires-python = ">=3.10,<3.11"
@@ -22,8 +22,8 @@ classifiers = [
 dynamic = ["version", "dependencies"]
 
 [tool.setuptools]
-packages.find.include = ["vito_poc*"]
-dynamic.version.attr = "vito_poc._version.__version__"
+packages.find.include = ["darrow_vitopoc*"]
+dynamic.version.attr = "darrow_vitopoc._version.__version__"
 dynamic.dependencies = {file = ["requirements.txt"]}
 
 [tool.black]
