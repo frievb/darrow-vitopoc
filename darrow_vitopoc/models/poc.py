@@ -145,8 +145,6 @@ class VITOpred:
         model = cls(configuration.target_name)
         model.configuration = configuration
         model.logger = logger
-        cls.load_metadata(SIM)
-        model.predict_ahead_hours = cls.metadata["prediction_ahead"]  # needed for prediction models
         return model
 
     def load_metadata(self, sim):
@@ -709,5 +707,7 @@ class VITOpred:
 
         model.configuration = configuration
         model.logger = logger
+        model.load_metadata(SIM)
+        model.predict_ahead_hours = model.metadata["prediction_ahead"]  # needed for prediction models
 
         return model
