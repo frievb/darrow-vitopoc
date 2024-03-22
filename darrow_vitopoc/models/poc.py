@@ -62,8 +62,6 @@ class VITOpred:
     base_features: dict[DataLevel, list[UnitTag]] | None = None
     # This is only needed when get_target_template returns UnitTagTemplate
     target: UnitTag | None = None
-    # This is needed specifically for prediction models in the darrow infra
-    predict_hours_ahead: int = 24
 
     def __init__(self, target: UnitTag):
         self.target = target
@@ -148,7 +146,7 @@ class VITOpred:
         model.configuration = configuration
         model.logger = logger
         cls.load_metadata(SIM)
-        model.predict_hours_ahead = cls.metadata["prediction_ahead"]
+        model.predict_ahead_hours = cls.metadata["prediction_ahead"]  # needed for prediction models
         return model
 
     def load_metadata(self, sim):
