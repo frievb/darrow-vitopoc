@@ -96,12 +96,14 @@ class VITOpred:
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
                 ],
+                max_lookback=24 * 3,
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
                 ],
+                max_lookback=24 * 3,
             ),
         ]
 
