@@ -6,4 +6,4 @@ __version__ = "0.0.4"
 # Rename this to 'version': sed -i 's/__dev_version__/__version__/g' sam_infra_helper/_version.py
 # DEAR programmer: there is a regex scanning this file for semantic version strings.
 # Do not write any other versions here, not even in the comments!
-__dev_version__ = "0.0.4.dev0"
+__dev_version__ = "0.0.4.dev1"
