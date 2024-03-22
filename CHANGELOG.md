@@ -7,6 +7,8 @@
 - make sure `performance_value` in `train` method is a `float`
 - reduced number of epochs of model to `50` for testing purposes
 - add linting and testing github actions pipeline `validate_pipeline.yml`
+- add `max_lookback` to `DataLabelConfigTemplate` (other infra does not predict ahead).
+- add `predict_ahead_hours` attribute to `load` method (needed for making predictions when using forecasting model).
 
 ## Version 0.0.3
 
