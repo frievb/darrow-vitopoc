@@ -1,7 +1,7 @@
 from twinn_ml_interface.interface import ModelInterfaceV4
 from twinn_ml_interface.objectmodels import MetaDataLogger, Unit, UnitTag, Tag
 
-from vito_poc.models.poc import VITOpred
+from darrow_vitopoc.models.poc import VITOpred
 from twinn_ml_interface.mocks import ConfigurationMock
 import unittest
 

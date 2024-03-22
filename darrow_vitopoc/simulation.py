@@ -265,7 +265,7 @@ predictions = {
         "train_test_percentage": 0.2,
         "correct_bbt": False,
     },
-    "vito_poc": {
+    "darrow_vitopoc": {
         "production_id": None,
         "prediction_label": "",
         "prediction_comments": "testing dwf effect",

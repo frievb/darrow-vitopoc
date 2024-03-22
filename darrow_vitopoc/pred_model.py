@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from vito_poc.simulation import predictions
-from vito_poc.translations import mapping
+from ..simulation import predictions
+from ..translations import mapping
 from sklearn.preprocessing import MinMaxScaler
 
 
@@ -14,7 +14,7 @@ logging.getLogger("sam").setLevel(logging.WARNING)
 
 
 BASE_DIR = Path(__file__).parent.parent
-SIM = "vito_poc"
+SIM = "darrow_vitopoc"
 
 
 def rescale_data(dataset, type_scaling, metadata):

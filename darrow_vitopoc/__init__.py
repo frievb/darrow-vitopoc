@@ -1,4 +1,4 @@
-from .poc import VITOpred
+from .models import VITOpred
 
 __all__ = [
     "VITOpred",

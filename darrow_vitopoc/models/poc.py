@@ -29,11 +29,11 @@ from twinn_ml_interface.objectmodels import (
 
 import keras
 from tensorflow.keras import regularizers
-from vito_poc.simulation import predictions
-from vito_poc.translations import mapping
+from ..simulation import predictions
+from ..translations import mapping
 
 
-SIM = "vito_poc"
+SIM = "darrow_vitopoc"
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -62,6 +62,8 @@ class VITOpred:
     base_features: dict[DataLevel, list[UnitTag]] | None = None
     # This is only needed when get_target_template returns UnitTagTemplate
     target: UnitTag | None = None
+    # This is needed specifically for prediction models in the darrow infra
+    predict_hours_ahead: int = 24
 
     def __init__(self, target: UnitTag):
         self.target = target
@@ -96,14 +98,14 @@ class VITOpred:
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
                 ],
-                max_lookback=24 * 3,
+                max_lookback=datetime.timedelta(days=24 * 3),
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
                 ],
-                max_lookback=24 * 3,
+                max_lookback=datetime.timedelta(days=24 * 3),
             ),
         ]
 
@@ -145,16 +147,18 @@ class VITOpred:
         model = cls(configuration.target_name)
         model.configuration = configuration
         model.logger = logger
+        cls.load_metadata(SIM)
+        model.predict_hours_ahead = cls.metadata["prediction_ahead"]
         return model
 
-    def load_metadata(self, SIM):
+    def load_metadata(self, sim):
         """
 
         Returns
         -------
 
         """
-        self.metadata = predictions[SIM]
+        self.metadata = predictions[sim]
 
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.

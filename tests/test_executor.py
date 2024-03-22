@@ -3,7 +3,7 @@ from pathlib import Path
 
 from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
-from vito_poc.models.poc import VITOpred
+from .models.poc import VITOpred
 
 import unittest
 
