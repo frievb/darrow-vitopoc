@@ -372,7 +372,7 @@ class VITOpred:
 
         self._model = model
 
-        return history.model.get_metrics_result()["mse"], None
+        return float(history.model.get_metrics_result()["mse"].numpy()), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """

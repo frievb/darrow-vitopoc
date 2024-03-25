@@ -7,6 +7,6 @@ scikit-learn
 scipy
 statsmodels
 seaborn
-tensorflow
+tensorflow==2.15.*
 pytest
 pyarrow
