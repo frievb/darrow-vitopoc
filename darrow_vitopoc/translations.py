@@ -1,4 +1,4 @@
-mapping = {
+MAPPING = {
     "TIME": "TIME",
     "Debietmeting_Supply screw pumping station 2": "DARROW_VITO_PUMP:DISCHARGE",
     "precip": "DARROW_VITO_PUMP:PRECIPITATION",

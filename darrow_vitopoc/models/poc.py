@@ -31,7 +31,7 @@ import keras
 from tensorflow.keras import regularizers
 
 from ..simulation import predictions
-from ..translations import mapping
+from ..translations import MAPPING
 
 SIM = "darrow_vitopoc"
 
@@ -285,7 +285,7 @@ class VITOpred:
         """
         # darrow poc specific
         # add target to the dataset (it becomes the first column)
-        translated_target = mapping[self.metadata["target_data"]]
+        translated_target = MAPPING[self.metadata["target_data"]]
         dataset_target = dataset[translated_target]
         dataset.insert(0, translated_target + "_target", dataset_target)
         self.target_from_prediction = translated_target
