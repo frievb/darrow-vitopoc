@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 0.0.5
+
+- add pre-commit-config.yaml.
+- resolve conflicts with `master`.
+
 ## Version 0.0.4
 
 - adjust testing data by removing processed data
