@@ -29,9 +29,9 @@ from twinn_ml_interface.objectmodels import (
 
 import keras
 from tensorflow.keras import regularizers
+
 from ..simulation import predictions
 from ..translations import mapping
-
 
 SIM = "darrow_vitopoc"
 
@@ -56,6 +56,7 @@ class NEPOCHLogger(keras.callbacks.Callback):
 
 class VITOpred:
     model_type_name: str = "vitopocforecast"
+
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
     # Features used to train the model. If not supplied, equal to get_data_config_template().
@@ -170,7 +171,6 @@ class VITOpred:
         # but then based on the `input_data`. Also, all derived data should be created here.
         # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
         # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
-
         return InputData({k: pd.DataFrame(v[k]) for k, v in input_data.items()})
 
     def validate_input_data(

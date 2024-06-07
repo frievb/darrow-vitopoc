@@ -6,6 +6,7 @@ import pandas as pd
 
 from ..simulation import predictions
 from ..translations import mapping
+
 from sklearn.preprocessing import MinMaxScaler
 
 
