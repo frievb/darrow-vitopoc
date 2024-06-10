@@ -103,8 +103,10 @@ class VITOpred:
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
                     UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
                 ],
                 max_lookback=datetime.timedelta(days=24 * 3),
+                horizon=datetime.timedelta(hours=48),
             ),
         ]
 
