@@ -8,5 +8,6 @@ scipy
 statsmodels
 seaborn
 tensorflow==2.15.*
+twinn-ml-interface
 pytest
 pyarrow
