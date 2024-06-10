@@ -4,6 +4,7 @@
 
 - add pre-commit-config.yaml.
 - resolve conflicts with `master`.
+- add `PRECIPITATION_FORECAST` to `get_data_config_template`.
 
 ## Version 0.0.4
 
