@@ -171,4 +171,5 @@ notebooks
 !inflow_input_pre_dwf.csv
 
 *.parquet
+!tests/testing_data/*.parquet
 data/*
