@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from ..simulation import predictions
-from ..translations import mapping
+from ..translations import MAPPING
 
 from sklearn.preprocessing import MinMaxScaler
 
@@ -106,7 +106,7 @@ def vito_to_parquet(config, input_data_path: PathLike):
     train, test, rescale_info = preprocessing(dataset=input_data, metadata=metadata)
 
     # renaming dict
-    column_rename_dict = mapping
+    column_rename_dict = MAPPING
 
     # new column names
     train.rename(columns=column_rename_dict, inplace=True)
