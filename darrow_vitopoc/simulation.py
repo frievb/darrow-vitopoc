@@ -20,7 +20,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "timeseries",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": ["Debietmeting_Supply screw pumping station 2", "precip", "rolling_precip", "dwf"],
@@ -49,7 +49,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "timeseries",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": [
@@ -86,7 +86,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "balanced_rainfall",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": [
@@ -123,7 +123,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "balanced_rainfall",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": [
@@ -160,7 +160,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "balanced_rainfall",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": [
@@ -265,7 +265,7 @@ predictions = {
         "train_test_percentage": 0.2,
         "correct_bbt": False,
     },
-    "vito_poc": {
+    "darrow_vitopoc": {
         "production_id": None,
         "prediction_label": "",
         "prediction_comments": "testing dwf effect",
@@ -286,7 +286,7 @@ predictions = {
             "rescaling": "minmax",
             "splitdata": "balanced_rainfall",
         },
-        "location": "screw2",
+        "location": "DARROW_VITO_PUMP",
         "target_type": "inflow",
         "target_data": "Debietmeting_Supply screw pumping station 2",
         "input_data": [

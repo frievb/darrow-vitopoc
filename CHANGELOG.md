@@ -1,5 +1,25 @@
 # Changelog
 
+## Version 0.0.5
+
+- add pre-commit-config.yaml.
+- resolve conflicts with `master`.
+- add `PRECIPITATION_FORECAST` to `get_data_config_template`.
+
+## Version 0.0.4
+
+- adjust testing data by removing processed data
+- add `"INSERTION_TIMESTAMP"` to mock data and filter it out in `preprocess`
+- make sure `performance_value` in `train` method is a `float`
+- reduced number of epochs of model to `50` for testing purposes
+- add linting and testing github actions pipeline `validate_pipeline.yml`
+- add `max_lookback` to `DataLabelConfigTemplate` (other infra does not predict ahead).
+- add `predict_ahead_hours` attribute to `load` method (needed for making predictions when using forecasting model).
+
+## Version 0.0.3
+
+- add build pipeline for package and upload to darrow artifacts feed
+
 ## Version 0.0.2
 
 - Remove `darrow-poc` code

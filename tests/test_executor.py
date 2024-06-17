@@ -1,10 +1,9 @@
 import logging
 from pathlib import Path
 
-from darrow_poc.mocks import LocalConfig, ExecutorMock
+from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
-from vito_poc.models.poc import VITOpred
-from vito_poc.pred_model import vito_to_parquet
+from darrow_vitopoc.models.poc import VITOpred
 
 import unittest
 
@@ -26,8 +25,6 @@ class TestModelWithLocalExecutor(unittest.TestCase):
             model_name="poc_model_vito",
             predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",
         )
-        input_data_path = BASE_DIR / "tests/testing_data/in/inflow_input_pre_dwf.csv"
-        vito_to_parquet(config, input_data_path)
 
         executor = ExecutorMock(config)
         executor.run_full_flow()

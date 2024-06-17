@@ -4,8 +4,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from vito_poc.simulation import predictions
-from vito_poc.translations import mapping
+from ..simulation import predictions
+from ..translations import MAPPING
+
 from sklearn.preprocessing import MinMaxScaler
 
 
@@ -14,7 +15,7 @@ logging.getLogger("sam").setLevel(logging.WARNING)
 
 
 BASE_DIR = Path(__file__).parent.parent
-SIM = "vito_poc"
+SIM = "darrow_vitopoc"
 
 
 def rescale_data(dataset, type_scaling, metadata):
@@ -105,7 +106,7 @@ def vito_to_parquet(config, input_data_path: PathLike):
     train, test, rescale_info = preprocessing(dataset=input_data, metadata=metadata)
 
     # renaming dict
-    column_rename_dict = mapping
+    column_rename_dict = MAPPING
 
     # new column names
     train.rename(columns=column_rename_dict, inplace=True)

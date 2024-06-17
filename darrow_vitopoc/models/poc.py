@@ -29,11 +29,11 @@ from twinn_ml_interface.objectmodels import (
 
 import keras
 from tensorflow.keras import regularizers
-from vito_poc.simulation import predictions
-from vito_poc.translations import mapping
 
+from ..simulation import predictions
+from ..translations import MAPPING
 
-SIM = "vito_poc"
+SIM = "darrow_vitopoc"
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -55,7 +55,8 @@ class NEPOCHLogger(keras.callbacks.Callback):
 
 
 class VITOpred:
-    model_type_name: str = "vitoprediction"
+    model_type_name: str = "vitopocforecast"
+
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
     # Features used to train the model. If not supplied, equal to get_data_config_template().
@@ -75,7 +76,7 @@ class VITOpred:
             UnitTagTemplate | UnitTag: The unit tag of the model target,
             either as template or as literal.
         """
-        return UnitTag(Unit("STAH", "DISCHARGE_STATION", True), Tag("DISCHARGE"))
+        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE"))
 
     @staticmethod
     def get_data_config_template() -> list[DataLabelConfigTemplate]:
@@ -94,15 +95,23 @@ class VITOpred:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag.from_string("DARROW_POC_DISCHARGE_ALTENBURG1:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_DISCHARGE_ESCHWEILER:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_DISCHARGE_HERZOGENRATH1:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_DISCHARGE_JUELICH:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_DISCHARGE_STAH:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_EVAPORATION_EVAP:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_PRECIPITATION_MIDDENROER:MEASUREMENT"),
-                    UnitTag.from_string("DARROW_POC_PRECIPITATION_URFT:MEASUREMENT"),
+                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
                 ],
+                max_lookback=datetime.timedelta(days=24 * 3),
+            ),
+            DataLabelConfigTemplate(
+                data_level=DataLevel.WEATHER,
+                unit_tag_templates=[
+                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                ],
+                max_lookback=datetime.timedelta(days=24 * 3),
+            ),
+            DataLabelConfigTemplate(
+                data_level=DataLevel.WEATHER,
+                unit_tag_templates=[
+                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
+                ],
+                horizon=datetime.timedelta(hours=48),
             ),
         ]
 
@@ -113,7 +122,7 @@ class VITOpred:
         Returns:
            UnitTagTemplate, UnitTag: The unit tag of the model's output, either as template or as literal.
         """
-        return UnitTag(Unit("STAHROER", "DISCHARGE_STATION", True), Tag("DISCHARGE_FORECAST"))
+        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE_FORECAST"))
 
     @staticmethod
     def get_train_window_finder_config_template() -> (
@@ -146,14 +155,14 @@ class VITOpred:
         model.logger = logger
         return model
 
-    def load_metadata(self, SIM):
+    def load_metadata(self, sim):
         """
 
         Returns
         -------
 
         """
-        self.metadata = predictions[SIM]
+        self.metadata = predictions[sim]
 
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.
@@ -166,8 +175,10 @@ class VITOpred:
 
         """
         # TODO: Probably the things now happening in `pred_model.py` should happen here,
-        # but then based on the `input_data`.
-        return input_data
+        # but then based on the `input_data`. Also, all derived data should be created here.
+        # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
+        # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
+        return InputData({k: pd.DataFrame(v[k]) for k, v in input_data.items()})
 
     def validate_input_data(
         self,
@@ -281,7 +292,7 @@ class VITOpred:
         """
         # darrow poc specific
         # add target to the dataset (it becomes the first column)
-        translated_target = mapping[self.metadata["target_data"]]
+        translated_target = MAPPING[self.metadata["target_data"]]
         dataset_target = dataset[translated_target]
         dataset.insert(0, translated_target + "_target", dataset_target)
         self.target_from_prediction = translated_target
@@ -360,7 +371,7 @@ class VITOpred:
             x_train,
             y_train,
             batch_size=256,
-            epochs=2000,
+            epochs=50,
             validation_split=0.1,
             verbose=0,
             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
@@ -368,7 +379,7 @@ class VITOpred:
 
         self._model = model
 
-        return history
+        return float(history.model.get_metrics_result()["mse"].numpy()), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
@@ -703,5 +714,7 @@ class VITOpred:
 
         model.configuration = configuration
         model.logger = logger
+        model.load_metadata(SIM)
+        model.predict_ahead_hours = model.metadata["prediction_ahead"]  # needed for prediction models
 
         return model
