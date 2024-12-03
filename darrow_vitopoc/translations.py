@@ -12,4 +12,13 @@ MAPPING = {
     "day_of_year_cos": "DARROW_VITO_PUMP:day_of_year_cos",
     "dwf": "DARROW_VITO_PUMP:dwf",
     "precip_prediction": "DARROW_VITO_PUMP:precipitation_prediction",
+    "dwf_level": "DARROW_VITO_PUMP:DWFLEVEL",
+    "Niveaumeting 1 Ontvangtpunt VG1": "DARROW_VITO_PUMP:LEVEL",
+    "predict_precip_0": "DARROW_VITO_PUMP:PRECIPITATION0",
+    "predict_precip_1": "DARROW_VITO_PUMP:PRECIPITATION1",
+    "predict_precip_2": "DARROW_VITO_PUMP:PRECIPITATION2",
+    "predict_precip_3": "DARROW_VITO_PUMP:PRECIPITATION3",
+    "predict_precip_4": "DARROW_VITO_PUMP:PRECIPITATION4",
+    "temp": "DARROW_VITO_PUMP:TEMPERATURE",
+
 }
