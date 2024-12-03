@@ -1,5 +1,9 @@
 # Changelog
 
+## Version 0.0.6
+
+- Extend to 24 hour predictions, not just 12 hours.
+
 ## Version 0.0.5
 
 - add pre-commit-config.yaml.
