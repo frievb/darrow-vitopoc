@@ -461,6 +461,8 @@ class VITOpred_flow_24hr:
         # from input data to VITO x_train, y_train
         unpacked_data = pd.concat(input_data.values(), axis=1)
         self.metadata["input_data"] = unpacked_data.columns
+
+        # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
 
         # LSTM reshaping
