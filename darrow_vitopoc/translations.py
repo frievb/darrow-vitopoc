@@ -12,4 +12,12 @@ MAPPING = {
     "day_of_year_cos": "DARROW_VITO_PUMP:day_of_year_cos",
     "dwf": "DARROW_VITO_PUMP:dwf",
     "precip_prediction": "DARROW_VITO_PUMP:precipitation_prediction",
+    "pH meting _VW 1": "DARROW_VITO_PUMP:pH meting _VW 1",
+     "predict_rwzi_precip": "DARROW_VITO_PUMP:predict_rwzi_precip",
+     "pred_time_of_day_sin": "DARROW_VITO_PUMP:pred_time_of_day_sin",
+     "pred_time_of_day_cos": "DARROW_VITO_PUMP:pred_time_of_day_cos",
+     "pred_day_of_week_sin": "DARROW_VITO_PUMP:pred_day_of_week_sin",
+     "pred_day_of_week_cos": "DARROW_VITO_PUMP:pred_day_of_week_cos",
+     "pred_holidays": "DARROW_VITO_PUMP:pred_holidays",
+     "pred_temp": "DARROW_VITO_PUMP:pred_temp"
 }
