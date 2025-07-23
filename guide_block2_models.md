@@ -17,12 +17,14 @@
 ````python
         executor.run_full_flow()
 ````
-* to start the workflow.
+* ...to start the workflow.
 * in `run_train_flow`, the following is called, but nothing really happens here
 ````python
         preprocessed_data = model.preprocess(input_data)
 
 ````
+# The specific B2 model: block2_ph.py
+* see `darrow_vitopoc/models/block2_ph.py`, class VITOpred_ph`
 * the rescaling etc, is done inside ```train``` itself
 * we loop over 24 hours, and make 24 seperate models, cf:
 ````python
