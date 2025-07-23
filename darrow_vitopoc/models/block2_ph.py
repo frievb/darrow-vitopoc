@@ -8,6 +8,7 @@ import dill as pickle
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
+import matplotlib.cm as cm
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import MinMaxScaler
 from scipy import stats
@@ -608,7 +609,7 @@ class VITOpred_ph:
         return data, bc_lambda, targets_max_bc, targets_min_bc, targets_max_bc2, targets_min_bc2
 
 
-    def rescale_data(self,dataset, type_scaling, metadata):
+    def rescale_data(self,dataset, type_scaling, metadata,mode):
         """
 
         :param dataset:
@@ -617,8 +618,14 @@ class VITOpred_ph:
         """
 
         if type_scaling == "minmax":
-            scaler_inputs = MinMaxScaler()
-            rescaled_data = scaler_inputs.fit_transform(dataset)
+            # when training, data needs to be rescaled, when predicting, re-use scaling from training
+            if mode == "train":
+                scaler_inputs = MinMaxScaler()
+                rescaled_data = scaler_inputs.fit_transform(dataset)
+            # i need to reuse scale from train set, so that raw data is treated the same way as in train
+            elif mode == "predict":
+                scaler_inputs = self._rescale_info[self.metadata["single_timestep"]]
+                rescaled_data = scaler_inputs.transform(dataset)
             rescale_info = scaler_inputs
             dataset.loc[:, :] = rescaled_data
 
@@ -713,7 +720,7 @@ class VITOpred_ph:
             # Return the dataset unmodified if 'trim_dataset' is not present or None
             return dataset
 
-    def input_preprocessing(self,metadata, dataset):
+    def input_preprocessing(self,metadata, dataset, mode="train"):
         """
         helper function - deal with raw input data and prep it for ANN
 
@@ -763,17 +770,16 @@ class VITOpred_ph:
         if metadata["remove_input"] is not None:
             dataset, metadata = self.remove_input(dataset=dataset, metadata=metadata)
 
-                # get the timestamp where to split train and test
-        # -----------------------------------------------
-        train_fraction = 1 - metadata["train_test_percentage"]
-        threshold_timestamp = dataset.index.to_series().quantile(train_fraction)
 
         # --------------------
         # 3 - rescale data
         # --------------------
         dataset, rescale_info = self.rescale_data(dataset=dataset,
                                              type_scaling=metadata["prediction_model"]["rescaling"],
-                                             metadata=metadata)
+                                             metadata=metadata,
+                                              mode=mode)
+
+
 
         # --------------------------------------------
         # 4 - get inputs and target (estimator and y)
@@ -820,6 +826,7 @@ class VITOpred_ph:
         """
         # unpack the data
         dataset = pd.concat(input_data.values(), axis=1)
+        MODE = "train"
 
         # rename variables to RHDHV
         self.metadata["target_data"] = MAPPING[self.metadata["target_data"]]
@@ -828,6 +835,7 @@ class VITOpred_ph:
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
         self._model_container = dict() # to store models
+        self._rescale_info = dict()
         for direct_t in range(self.metadata["prediction_ahead"]):
             dataset_copy = dataset.copy()
 
@@ -835,7 +843,7 @@ class VITOpred_ph:
             self.metadata["single_timestep"] = direct_t
 
             x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
-                self.metadata, dataset_copy)
+                self.metadata, dataset_copy,mode=MODE)
 
             # Launches the model specified in simulation.py - usually, create_model is used here (model_type)
             model = self.create_model_R2MSE(
@@ -862,64 +870,12 @@ class VITOpred_ph:
                                   epochs=metadata["prediction_model"]["epochs"],
                                   patience=metadata["prediction_model"]["patience"],
                                   restore_weights=metadata["prediction_model"]["restore_weights"])
-
+            self._rescale_info[direct_t] = rescale_info
             self._model_container[direct_t] = model
             self._model = model
 
         return float(history.model.get_metrics_result()["mse"].numpy()), None
 
-
-
-    def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
-        """
-
-        :return:
-        """
-        new_y_predict = []
-        new_ref = []
-        timestamp4plot = []
-        lst = list(range(len(y_predict.index)))
-        lst = lst[0::predahead]
-        for ind in lst:
-            new_y_predict.append(y_predict.iloc[ind, :].values)
-            new_ref.append(ref.iloc[ind, :].values)
-            timestamp4plot.append(
-                [(ref.index[ind] + datetime.timedelta(minutes=60 * x)) for x in range(predahead)]
-            )  # todo 60 is hardcoded
-        timestamp4plot_flat = [item for sublist in timestamp4plot for item in sublist]
-        new_y_predict = [item for sublist in new_y_predict for item in sublist]
-        new_y_predict_flat = pd.DataFrame(new_y_predict, index=timestamp4plot_flat)
-        new_ref = pd.DataFrame(new_ref)
-        new_ref_flat = pd.DataFrame(new_ref.values.flatten(), index=timestamp4plot_flat)
-        predictdata = new_y_predict_flat
-        targetdata = new_ref_flat
-
-        return [predictdata, targetdata]
-
-    def flatten_results_with_lag_timeseries_random(self, y_predict, ref, predahead):
-        """
-
-        :return:
-        """
-        lst = list(range(len(y_predict.index)))
-        new_y_predict = []
-        new_ref = []
-        timestamp4plot = []
-        for ind, _ in enumerate(lst):
-            ref.index[ind]
-            new_curr_timeind = [(ref.index[ind] + datetime.timedelta(minutes=30 * x)) for x in range(predahead)]
-            timestamp4plot.append(new_curr_timeind)  # todo
-            new_ref.append(list(ref.iloc[ind, :].values))
-            new_y_predict.append(list(y_predict.iloc[ind, :].values))
-        temp_pred = [item for sublist in new_y_predict for item in sublist]
-        temp_y = [item for sublist in new_ref for item in sublist]
-        timestamp4plot = [item for sublist in timestamp4plot for item in sublist]
-        new_y_predict_flat = pd.DataFrame(temp_pred, index=timestamp4plot).sort_index()
-        new_ref_flat = pd.DataFrame(temp_y, index=timestamp4plot).sort_index()
-        predictdata = new_y_predict_flat
-        targetdata = new_ref_flat
-
-        return [predictdata, targetdata]
 
     def plot_batch_trend_results(self, dataconcat, pred_batch_label):
         # load data
@@ -1091,6 +1047,228 @@ class VITOpred_ph:
 
         return predictdata_list
 
+    def flatten_results_with_lag_timeseries_direct(self,y_predict, ref, metadata):
+        """
+
+        :param y_predict:
+        :param ref:
+        :param metadata:
+        :return:
+        """
+        # new arrays
+        new_y_predict = []
+        new_ref = []
+        timestamp4plot = []
+        new_ref_timestamps = []
+
+        # indices for every prediction
+        lst = list(range(len(y_predict.index)))
+        lst = lst[0:: metadata["prediction_model"]["output_dim"]]
+
+        # grab the nth prediction + target data from y_predict and "ref" aka target
+        for ind in lst:
+            new_y_predict.append(y_predict.iloc[ind, :].values)
+            new_ref.append(ref.iloc[ind, :].values)
+            # ref_timestamps = ref.index[ind]
+
+            # grab correct timestamp
+            timestamp4plot.append([ref.index[ind] + (
+                        datetime.timedelta(minutes=metadata["resolution_in_minutes"]) * metadata["single_timestep"])])
+
+        # cleaning up
+        timestamp4plot_flat = [item for sublist in timestamp4plot for item in sublist]
+        new_y_predict = [item for sublist in new_y_predict for item in sublist]
+        new_y_predict_flat = pd.DataFrame(new_y_predict, index=timestamp4plot_flat)
+        new_ref = pd.DataFrame(new_ref)
+        new_ref_flat = pd.DataFrame(new_ref.values.flatten(), index=timestamp4plot_flat)
+        predictdata = new_y_predict_flat
+        targetdata = new_ref_flat
+
+        return [predictdata, targetdata]
+
+    def flatten_results_with_lag_timeseries(self,y_predict, ref, predahead, metadata):
+        """
+
+        :return:
+        """
+        minutes = int(metadata["resolution"].replace("T", ""))
+        new_y_predict = []
+        new_ref = []
+        timestamp4plot = []
+        lst = list(range(len(y_predict.index)))
+        lst = lst[0::predahead]
+        for ind in lst:
+            new_y_predict.append(y_predict.iloc[ind, :].values)
+            new_ref.append(ref.iloc[ind, :].values)
+            timestamp4plot.append(
+                [(ref.index[ind] + datetime.timedelta(minutes=minutes * x)) for x in range(predahead)])
+        timestamp4plot_flat = [item for sublist in timestamp4plot for item in sublist]
+        new_y_predict = [item for sublist in new_y_predict for item in sublist]
+        new_y_predict_flat = pd.DataFrame(new_y_predict, index=timestamp4plot_flat)
+        new_ref = pd.DataFrame(new_ref)
+        new_ref_flat = pd.DataFrame(new_ref.values.flatten(), index=timestamp4plot_flat)
+        predictdata = new_y_predict_flat
+        targetdata = new_ref_flat
+
+        return [predictdata, targetdata]
+
+
+    def flatten_results_with_lag_timeseries_random(self,y_predict, ref, predahead, metadata, test_plot=False):
+        """
+
+        :return:
+        """
+        minutes = int(metadata["resolution"].replace("T", ""))
+
+        # set up
+        lst = list(range(len(y_predict.index)))
+        new_y_predict = []
+        new_ref = []
+        timestamp4plot = []
+
+        # loop over the full pred/ref dataset
+        for ind, _ in enumerate(lst):
+            # get datetimes for t t+1 t+2 ... because we only have a datetime for t
+            new_curr_timeind = [(ref.index[ind] + datetime.timedelta(minutes=minutes * x)) for x in range(predahead)]
+            timestamp4plot.append(new_curr_timeind)  # can be done in 1 line but ok
+
+            # grab the values: ref and predict
+            new_ref.append(list(ref.iloc[ind, :].values))
+            new_y_predict.append(list(y_predict.iloc[ind, :].values))
+
+        # unlist: pred - ref - datetimes
+        temp_pred = [item for sublist in new_y_predict for item in sublist]
+        temp_y = [item for sublist in new_ref for item in sublist]
+        timestamp4plot_list = timestamp4plot
+        timestamp4plot = [item for sublist in timestamp4plot for item in sublist]
+
+        # create DataFrames
+        new_y_predict_flat = pd.DataFrame(temp_pred, index=timestamp4plot).sort_index()
+        new_ref_flat = pd.DataFrame(temp_y, index=timestamp4plot).sort_index()
+
+        # set the dataframes to new variables for output (not necessary but ok)
+        predictdata = new_y_predict_flat
+        targetdata = new_ref_flat
+
+        if test_plot:
+            plt.figure()
+            for timeindex, ref, predict in zip(timestamp4plot_list, new_ref, new_y_predict):
+                plt.scatter(timeindex, ref, c='k')
+                plt.scatter(timeindex, predict)
+            plt.show()
+
+        # group detailed data for detailed plot
+        detail_data = [timestamp4plot_list, new_ref, new_y_predict]
+
+        return [predictdata, targetdata, detail_data]
+
+    def invboxcox(self,y, ld):
+        if ld == 0:
+            return (np.exp(y))
+        else:
+            return (np.exp(np.log(ld * y + 1) / ld))
+
+    def convert_predictions(self,data, scalerinfo, metadata, minval=0, maxval=1):
+        """
+
+        :param data:
+        :param scalerinfo:
+        :return:
+        """
+        if metadata["prediction_model"]["rescaling"] == "minmax":
+            # assuming we always put target as first column in dataset
+            scalar_max = scalerinfo.data_max_[0]
+            scalar_min = scalerinfo.data_min_[0]
+
+            #  rescale back
+            X = (((data - minval) / (maxval - minval)) * (scalar_max - scalar_min)) + scalar_min
+        elif (metadata["prediction_model"]["rescaling"] == "boxcox") | (
+                metadata["prediction_model"]["rescaling"] == "cuberoot"):
+
+            # select bc lambda list
+            lmbda = scalerinfo[0]  # 0 = bc lamda 1 = minmax max 2 = minmax min
+
+            # select min max lists
+            bcmax = scalerinfo[1]
+            bcmin = scalerinfo[2]
+            bcmax2 = scalerinfo[3]
+            bcmin2 = scalerinfo[4]
+
+            # inverse BC
+            y_new = []
+            for indx, col in enumerate(data):
+
+                # inverse min max 2
+                data1 = data[col]
+                Xtemp = (data1 * (bcmax2[0] - bcmin2[0])) + bcmin2[0]
+
+                # box cox
+                if metadata["prediction_model"]["rescaling"] == "boxcox":
+                    Xtemp = self.invboxcox(y=Xtemp,
+                                      ld=lmbda[0])  # here we assume target always first column in dataset
+
+                    # inverse min max
+                    Xtemp = ((Xtemp - 0.000001) * (bcmax[0] - bcmin[0])) + bcmin[0]
+
+                elif metadata["prediction_model"]["rescaling"] == "cuberoot":
+                    Xtemp = np.power(Xtemp, 3)
+
+                # put in list
+                data[col] = Xtemp
+            X = data
+
+        return X
+
+    def predict_and_transform(self, model, x_test, y_test, metadata, rescale_info, dataset):
+        """
+        wrapper for prediction and transformation to final results an evaluation criteria
+
+        :return:
+        """
+        y_predict = pd.DataFrame(model.predict(x_test))
+
+        # transform back to original values
+        y_predict = self.convert_predictions(data=y_predict,
+                                        metadata=metadata,
+                                        scalerinfo=rescale_info)
+        y_test = self.convert_predictions(data=y_test,
+                                     metadata=metadata,
+                                     scalerinfo=rescale_info)
+
+
+        # prediction metric
+        # prediction_mse = prediction_metric(y_predict,y_test)
+        plot_lag_correction = False
+        if metadata["prediction_ahead"] > 1:
+            plot_lag_correction = True
+        if plot_lag_correction:
+            if metadata["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
+                if metadata["strategy"] not in ("direct", "direct_single"):
+                    [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(y_predict,
+                                                                                    y_test,
+                                                                                    metadata["prediction_model"][
+                                                                                        "output_dim"],
+                                                                                    metadata=metadata)
+                else:
+                    [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_direct(y_predict, y_test, metadata)
+            elif metadata["prediction_model"]["splitdata"] in ["random", "random_ts"]:
+                [predictdata, targetdata, _] = self.flatten_results_with_lag_timeseries_random(y_predict, y_test,
+                                                                                          metadata["prediction_model"][
+                                                                                              "output_dim"],
+                                                                                          metadata=metadata)
+
+        else:
+            if metadata["prediction_model"]["splitdata"] == "random":
+                predictdata = y_predict
+                targetdata = y_test
+            elif metadata["prediction_model"]["splitdata"] == "timeseries":
+                predictdata = y_predict
+                predictdata.index = y_test.index
+                targetdata = y_test
+        rmsecalc = mean_squared_error(predictdata, targetdata, squared=False)
+
+        return y_predict, y_test, rmsecalc
+
     def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
@@ -1102,85 +1280,87 @@ class VITOpred_ph:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
-        #todo vvvvv
-        # unpack the data
+        MODE = "predict"
         dataset = pd.concat(input_data.values(), axis=1)
-
-        # rename variables to RHDHV
-        self.metadata["target_data"] = MAPPING[self.metadata["target_data"]]
-        self.metadata["input_data"] = [MAPPING[x] for x in self.metadata["input_data"]]
 
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
-        self._model_container = dict() # to store models
         for direct_t in range(self.metadata["prediction_ahead"]):
             dataset_copy = dataset.copy()
 
             # get inputs and target (estimator and y)
             self.metadata["single_timestep"] = direct_t
-
             x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
-                self.metadata, dataset_copy)
+                self.metadata, dataset_copy,mode=MODE)
 
-        # old code below vvvv
-        # from input data to VITO x_train, y_train
-        unpacked_data = pd.concat(input_data.values(), axis=1)
-        x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
-        #todo end todo ^^^^^^
+            # prepate for prediction
+            model = self._model_container[direct_t]
+            x_test = estimator
+            y_test = y
 
-        # predict
-        model = self._model
-        y_predict = pd.DataFrame(model.predict(x_test))
+            # predict
+            y_predict, y_test, rsmecalc = self.predict_and_transform(model, x_test, y_test, metadata, rescale_info,
+                                                                dataset_copy)
 
-        # test plots
-        self.scatter_prediction(
-            y_predict=y_predict,
-            ref=y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=False,
-            plot_lag_correction=True,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-        )
 
-        plot_lag_correction = False
-        if self.metadata["prediction_ahead"] > 1:
-            plot_lag_correction = True
-        self.plot_model_performance(
-            y_predict,
-            y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=self.metadata["save_plot"],
-            plot_lag_correction=plot_lag_correction,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-            targetname=self.metadata["target_type"],
-            label_pred_batch=True,
-        )
+            # assimilate data for overview plot
+            # ---------------------------------
+            if direct_t == 0:
+                y_predict.index = y_test.index
+                predict_assemble = y_predict
+                target_assemble = y_test
+            else:
+                y_predict.index = y_test.index
+                predict_assemble = pd.concat([predict_assemble, y_predict], axis=1)
+                target_assemble = pd.concat([target_assemble, y_test], axis=1)
 
-        # prediction metric
-        # prediction_mse = prediction_metric(y_predict,y_test)
-        plot_lag_correction = False
-        if self.metadata["prediction_ahead"] > 1:
-            plot_lag_correction = True
-        if plot_lag_correction:
-            if self.metadata["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
-                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(
-                    y_predict, y_test, self.metadata["prediction_model"]["output_dim"]
-                )
-            elif self.metadata["prediction_model"]["splitdata"] == "random":
-                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_random(
-                    y_predict, y_test, self.metadata["prediction_model"]["output_dim"]
-                )
+        # plot overall results
+        # --------------------
 
-        else:
-            predictdata = y_predict
-            targetdata = y_test
-        resultplot = pd.concat([predictdata, targetdata], axis=1)
-        mean_squared_error(resultplot.iloc[:, 0], resultplot.iloc[:, 1], squared=False)
+        # 1:1
+        # Set up the plot
+        predict_assemble.columns = target_assemble.columns
+        columns = predict_assemble.columns
+        predict_assemble = predict_assemble.dropna()
+        target_assemble = target_assemble.dropna()
+
+        # remove nan rows
+
+        fig = plt.figure(figsize=(8, 8))
+        colors = cm.viridis(np.linspace(0, 1, len(columns)))
+
+        # Plot 1:1 line
+        plt.plot([target_assemble.min().min(), target_assemble.max().max()],
+                 [target_assemble.min().min(), target_assemble.max().max()],
+                 'k--', label='1:1 line')
+
+        # Plot each time step
+        nRMSE_list = []
+        for i, col in enumerate(columns):
+            y_true = target_assemble[col]
+            y_pred = predict_assemble[col]
+            rmse = mean_squared_error(y_true, y_pred, squared=False)
+            target_min = y_true.min()
+            target_max = y_true.max()
+            nrmse = rmse / (target_max - target_min)
+            nRMSE_list.append(nrmse)
+            plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
+        avg_nRMSE = np.mean(nRMSE_list)
+
+        # Final plot adjustments
+        plt.xlabel('Actual')
+        plt.ylabel('Predicted')
+        plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
+        plt.legend(loc='best', fontsize='small')
+        plt.grid(True)
+        plt.axis('equal')
+        plt.tight_layout()
+
+        plt.show()
+
 
         # prep results for data dump
-        predictdata = self.timeseries_to_dump(predictdata)
+        predictdata = self.timeseries_to_dump(predict_assemble)
 
         return predictdata, None
 
