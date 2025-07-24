@@ -20,7 +20,7 @@ if RHDHV_OUT_BLOCK2:
     dataset2parquest4rhdhv_block2(dataset,metadata,pct=0.2)
     print('done')
 ```
-* I just run that from a run_model.py run, and pause at `print('done')`
+* I just run that from a run_model.py run (specify the sim you want to generate data for cf. internal VITO word file!), and pause at `print('done')`
 
 ## Test the VITO code in RHDHV repo
 * run `test_executor_ph.py` to test the full VITO code.
