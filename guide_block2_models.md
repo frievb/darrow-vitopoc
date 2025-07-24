@@ -1,6 +1,8 @@
 
-* run `test_executor_ph.py`
-* the trainand test parquet files are made in input_preprocessing:
+# the train and test data
+* train and test data are made from the VITO repo:
+  * the train and test parquet files are made in input_preprocessing.
+  * Info for VITO:
 ```python
 RHDHV_OUT_BLOCK2 = True
 if RHDHV_OUT_BLOCK2:
@@ -8,7 +10,10 @@ if RHDHV_OUT_BLOCK2:
     print('done')
 ```
 * I just run that from a run_model.py run, and pause at `print('done')`
-* models/block2_ph.py contains the block2 (ph) code
+
+# Test the VITO code in RHDHV repo
+* run `test_executor_ph.py` to test the full VITO code.
+* models/block2_ph.py contains the block2 code
 * i added references to this in the __init__.py's
 * poc holds the inflow model (fyi)
 
