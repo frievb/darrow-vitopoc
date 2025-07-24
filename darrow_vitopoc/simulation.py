@@ -349,7 +349,8 @@ predictions = {
              "pred_day_of_week_sin",
              "pred_day_of_week_cos",
              "pred_holidays",
-             "pred_temp"],
+             "pred_temp"
+             ],
         "remove_input": None,
         "trim_dataset": None,
         "omit_timeslices": None,

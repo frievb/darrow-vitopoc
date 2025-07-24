@@ -1,5 +1,5 @@
 
-# the train and test data
+# DATA: The train and test data
 * train and test data are made from the VITO repo:
   * the train and test parquet files are made in input_preprocessing.
   * Info for VITO:
@@ -46,3 +46,13 @@ self._model_container[direct_t] = model
 ````
 
 * with ``direct_t`` being the T+N predictions (1-24 hour ahead prediction)
+
+# the simulation.py config file
+
+* currently, the simulation is set to run for 500 epochs. This will take quite some time. Recude this for testing
+* The input data currently includes `pred_temp`, a prediction for air temperature and `pred_holidays`, indicating (0 or 1) the school holidays.
+* I have ran the model without these 2, and it works fine, so if this is too difficult, it can be left out.
+* input data:
+````python
+
+

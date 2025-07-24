@@ -1041,7 +1041,8 @@ class VITOpred_ph:
         -------
 
         """
-        predictdata.columns = [self.target_from_prediction]
+        # todo skip this for now
+        # predictdata.columns = [self.target_from_prediction]
         predictdata_list = []
         predictdata_list.append(predictdata)
 
@@ -1361,10 +1362,9 @@ class VITOpred_ph:
 
         plt.show()
 
-        # prep results for data dump
-        predictdata = self.timeseries_to_dump(predict_assemble)
+        predict_data = self.timeseries_to_dump(predict_assemble)
 
-        return predictdata, None
+        return predict_data, None
 
     def dump(self, foldername: PathLike, filename: str) -> None:
         """
