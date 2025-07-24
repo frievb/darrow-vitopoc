@@ -1,5 +1,16 @@
+# pH model
+this model will also work for: 
+•	BOD, 
+•	COD,
+•	TotalP,
+•	TotalN,
+•	TSS
+•	NO3
 
-# DATA: The train and test data
+but VITO needs to export a data dump for these params (not done yet)
+and the correct dictionary needs to be added in the simulation.py file (not done yet)
+
+## DATA: The train and test data
 * train and test data are made from the VITO repo:
   * the train and test parquet files are made in input_preprocessing.
   * Info for VITO:
@@ -11,13 +22,13 @@ if RHDHV_OUT_BLOCK2:
 ```
 * I just run that from a run_model.py run, and pause at `print('done')`
 
-# Test the VITO code in RHDHV repo
+## Test the VITO code in RHDHV repo
 * run `test_executor_ph.py` to test the full VITO code.
 * models/block2_ph.py contains the block2 code
 * i added references to this in the __init__.py's
 * poc holds the inflow model (fyi)
 
-# inside test_executor_ph.py
+## inside test_executor_ph.py
 * we go to:
 ````python
 executor.run_full_flow()
@@ -50,19 +61,18 @@ self._model_container[direct_t] = model
 
 * with ``direct_t`` being the T+N predictions (1-24 hour ahead prediction)
 
-# the simulation.py config file
+## the simulation.py config file
 
 * currently, the simulation is set to run for 500 epochs. This will take quite some time. Recude this for testing
 * The input data currently includes `pred_temp`, a prediction for air temperature and `pred_holidays`, indicating (0 or 1) the school holidays.
 * I have ran the model without these 2, and it works fine, so if this is too difficult, it can be left out.
 
-# some notes on NH4 model
+# NH4 model
 * cf. test_executor_nh4.py
 * cf. models/block2_nh4.py
 I made some changes compared to the VITO repo to let it run smoothly.
 * mse as loss function, and not our custom R2MSE loss function (had some issues getting it to run)
 * slightly different selection of train/test (I did something fancy in the VITO repo, now its just 70/30 standard timeseries split)
 
-
-
-
+# CODp model
+#todo
