@@ -30,6 +30,9 @@ preprocessed_data = model.preprocess(input_data)
 
 # The specific B2 model: block2_ph.py
 * see `darrow_vitopoc/models/block2_ph.py`, class VITOpred_ph`
+* To pick your model, change `SIM = "b2_ph"` at row 41 of `block2_ph`, this refers to the different metadata files inside `darrow_vitopoc/simulation.py`
+  * many block2 models use the exact same architecture, so you can just change this in `simulation.py`
+  * NH4 and CODp however, will need a seperate onboarding, they don't follow this architecture!
 * the rescaling etc, is done inside ```train``` itself
 * we loop over 24 hours, and make 24 seperate models, cf:
 ````python
@@ -52,7 +55,7 @@ self._model_container[direct_t] = model
 * currently, the simulation is set to run for 500 epochs. This will take quite some time. Recude this for testing
 * The input data currently includes `pred_temp`, a prediction for air temperature and `pred_holidays`, indicating (0 or 1) the school holidays.
 * I have ran the model without these 2, and it works fine, so if this is too difficult, it can be left out.
-* input data:
-````python
+
+
 
 
