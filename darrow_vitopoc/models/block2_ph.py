@@ -842,7 +842,7 @@ class VITOpred_ph:
             # get inputs and target (estimator and y)
             self.metadata["single_timestep"] = direct_t
 
-            x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
+            x_val, y_val, input_dim2, estimator, y, dataset_copy, rescale_info, metadata, dataset_ori = self.input_preprocessing(
                 self.metadata, dataset_copy,mode=MODE)
 
             # Launches the model specified in simulation.py - usually, create_model is used here (model_type)
@@ -1282,6 +1282,9 @@ class VITOpred_ph:
         """
         MODE = "predict"
         dataset = pd.concat(input_data.values(), axis=1)
+        plt.figure()
+        plt.plot(dataset.index,dataset.iloc[:,0])
+        plt.show()
 
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
@@ -1290,7 +1293,7 @@ class VITOpred_ph:
 
             # get inputs and target (estimator and y)
             self.metadata["single_timestep"] = direct_t
-            x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
+            x_val, y_val, input_dim2, estimator, y, dataset_copy, rescale_info, metadata, dataset_ori = self.input_preprocessing(
                 self.metadata, dataset_copy,mode=MODE)
 
             # prepate for prediction
@@ -1357,7 +1360,6 @@ class VITOpred_ph:
         plt.tight_layout()
 
         plt.show()
-
 
         # prep results for data dump
         predictdata = self.timeseries_to_dump(predict_assemble)
