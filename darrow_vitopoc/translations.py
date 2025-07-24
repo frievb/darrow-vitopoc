@@ -19,5 +19,7 @@ MAPPING = {
      "pred_day_of_week_sin": "DARROW_VITO_PUMP:pred_day_of_week_sin",
      "pred_day_of_week_cos": "DARROW_VITO_PUMP:pred_day_of_week_cos",
      "pred_holidays": "DARROW_VITO_PUMP:pred_holidays",
-     "pred_temp": "DARROW_VITO_PUMP:pred_temp"
+     "pred_temp": "DARROW_VITO_PUMP:pred_temp",
+    "NH4": "DARROW_VITO_PUMP:NH4",
+    "Geleidsbaarheidmeting_Manifold 1": "DARROW_VITO_PUMP:Geleidsbaarheidmeting_Manifold 1",
 }

@@ -56,6 +56,13 @@ self._model_container[direct_t] = model
 * The input data currently includes `pred_temp`, a prediction for air temperature and `pred_holidays`, indicating (0 or 1) the school holidays.
 * I have ran the model without these 2, and it works fine, so if this is too difficult, it can be left out.
 
+# some notes on NH4 model
+* cf. test_executor_nh4.py
+* cf. models/block2_nh4.py
+I made some changes compared to the VITO repo to let it run smoothly.
+* mse as loss function, and not our custom R2MSE loss function (had some issues getting it to run)
+* slightly different selection of train/test (I did something fancy in the VITO repo, now its just 70/30 standard timeseries split)
+
 
 
 
