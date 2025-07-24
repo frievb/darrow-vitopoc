@@ -1,12 +1,12 @@
 
 * run `test_executor_ph.py`
 * the trainand test parquet files are made in input_preprocessing:
-````python
-    RHDHV_OUT_BLOCK2 = True
-    if RHDHV_OUT_BLOCK2:
-        dataset2parquest4rhdhv_block2(dataset,metadata,pct=0.2)
-        print('done')
-````
+```python
+RHDHV_OUT_BLOCK2 = True
+if RHDHV_OUT_BLOCK2:
+    dataset2parquest4rhdhv_block2(dataset,metadata,pct=0.2)
+    print('done')
+```
 * I just run that from a run_model.py run, and pause at `print('done')`
 * models/block2_ph.py contains the block2 (ph) code
 * i added references to this in the __init__.py's
@@ -15,23 +15,29 @@
 # inside test_executor_ph.py
 * we go to:
 ````python
-        executor.run_full_flow()
+executor.run_full_flow()
 ````
 * ...to start the workflow.
 * in `run_train_flow`, the following is called, but nothing really happens here
 ````python
-        preprocessed_data = model.preprocess(input_data)
-
+preprocessed_data = model.preprocess(input_data)
 ````
+
 # The specific B2 model: block2_ph.py
 * see `darrow_vitopoc/models/block2_ph.py`, class VITOpred_ph`
 * the rescaling etc, is done inside ```train``` itself
 * we loop over 24 hours, and make 24 seperate models, cf:
 ````python
-        # START LOOP - A MODEL FOR EACH HOUR
-        # ----------------------------------
-        for direct_t in range(self.metadata["prediction_ahead"]):
-            dataset_copy = dataset.copy()
+# START LOOP - A MODEL FOR EACH HOUR
+# ----------------------------------
+for direct_t in range(self.metadata["prediction_ahead"]):
+    dataset_copy = dataset.copy()
 ````
 
-* after training, i need to store each model to disk, and later load it for predict
+* after training, i need to store each model & rescale info to self, and later load it for predict:
+````python
+self._rescale_info[direct_t] = rescale_info
+self._model_container[direct_t] = model
+````
+
+* with ``direct_t`` being the T+N predictions (1-24 hour ahead prediction)
