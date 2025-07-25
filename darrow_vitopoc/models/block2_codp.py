@@ -1484,8 +1484,6 @@ class VITOpred_codp:
 
         # STEP 2 COD to CODp transformation
         # ----------------------------------
-
-        #todo new code vvv
         # PREDICT CODp (convert COD results to CODp)
         # ------------------------------------------
         # time of COD value
@@ -1562,7 +1560,6 @@ class VITOpred_codp:
         axs[-1].set_xlabel("Forecast Horizon")
         plt.tight_layout()
         plt.show()
-        #todo end new code ^^^
 
         predict_data = self.timeseries_to_dump(cod_feq_all)
 
