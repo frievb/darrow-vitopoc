@@ -20,6 +20,10 @@ if RHDHV_OUT_BLOCK2:
     dataset2parquest4rhdhv_block2(dataset,metadata,pct=0.2)
     print('done')
 ```
+* please mind in this VITO code, there is still a hard coded path! Apologies:
+````python
+train_melted.to_parquet(r"C:\repos\darrow-vitopoc\tests\testing_data\in\train_block2_{}.parquet".format(metadata["target_data"]))
+````
 * I just run that from a run_model.py run (specify the sim you want to generate data for cf. internal VITO word file!), and pause at `print('done')`
 
 
