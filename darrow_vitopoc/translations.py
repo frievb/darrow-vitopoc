@@ -22,4 +22,7 @@ MAPPING = {
      "pred_temp": "DARROW_VITO_PUMP:pred_temp",
     "NH4": "DARROW_VITO_PUMP:NH4",
     "Geleidsbaarheidmeting_Manifold 1": "DARROW_VITO_PUMP:Geleidsbaarheidmeting_Manifold 1",
+    "CODeq": "DARROW_VITO_PUMP:CODeq",
+    "CODfeq": "DARROW_VITO_PUMP:CODfeq",
+    "predict_precip_rhdhv_nowcast": "DARROW_VITO_PUMP:predict_precip_rhdhv_nowcast",
 }
