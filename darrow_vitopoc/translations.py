@@ -20,5 +20,17 @@ MAPPING = {
     "predict_precip_3": "DARROW_VITO_PUMP:PRECIPITATION3",
     "predict_precip_4": "DARROW_VITO_PUMP:PRECIPITATION4",
     "temp": "DARROW_VITO_PUMP:TEMPERATURE",
-
+    "pH meting _VW 1": "DARROW_VITO_PUMP:pH meting _VW 1",
+     "predict_rwzi_precip": "DARROW_VITO_PUMP:predict_rwzi_precip",
+     "pred_time_of_day_sin": "DARROW_VITO_PUMP:pred_time_of_day_sin",
+     "pred_time_of_day_cos": "DARROW_VITO_PUMP:pred_time_of_day_cos",
+     "pred_day_of_week_sin": "DARROW_VITO_PUMP:pred_day_of_week_sin",
+     "pred_day_of_week_cos": "DARROW_VITO_PUMP:pred_day_of_week_cos",
+     "pred_holidays": "DARROW_VITO_PUMP:pred_holidays",
+     "pred_temp": "DARROW_VITO_PUMP:pred_temp",
+    "NH4": "DARROW_VITO_PUMP:NH4",
+    "Geleidsbaarheidmeting_Manifold 1": "DARROW_VITO_PUMP:Geleidsbaarheidmeting_Manifold 1",
+    "CODeq": "DARROW_VITO_PUMP:CODeq",
+    "CODfeq": "DARROW_VITO_PUMP:CODfeq",
+    "predict_precip_rhdhv_nowcast": "DARROW_VITO_PUMP:predict_precip_rhdhv_nowcast",
 }
