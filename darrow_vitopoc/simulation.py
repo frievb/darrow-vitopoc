@@ -35,7 +35,7 @@ predictions = {
         "target_data": "Niveaumeting 1 Ontvangtpunt VG1",
         "input_data":
             ["Niveaumeting 1 Ontvangtpunt VG1",
-             "radar",
+             "radar", # this is the precipitation data
              "precip_prediction",
              "dwf_level",
              "temp"],
