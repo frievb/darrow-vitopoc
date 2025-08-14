@@ -1,9 +1,9 @@
 MAPPING = {
     "TIME": "TIME",
     "Debietmeting_Supply screw pumping station 2": "DARROW_VITO_PUMP:DISCHARGE", # this is sensor 1106FT01, this is in the excel-list, but does not have a unitType or UnitTag yet
-    # "precip": "DARROW_VITO_PUMP:PRECIPITATION",
-    # "temp": "DARROW_VITO_PUMP:temperature",
-    # "rolling_precip": "DARROW_VITO_PUMP:rolling_precipitation",
+    "precip": "DARROW_VITO_PUMP:PRECIPITATION",
+    "temp": "DARROW_VITO_PUMP:temperature",
+    "rolling_precip": "DARROW_VITO_PUMP:rolling_precipitation",
     "time_of_day_sin": "DARROW_VITO_PUMP:time_of_day_sin",
     "day_of_week_sin": "DARROW_VITO_PUMP:day_of_week_sin",
     "day_of_year_sin": "DARROW_VITO_PUMP:day_of_year_sin",
@@ -14,11 +14,11 @@ MAPPING = {
     "precip_prediction": "DARROW_VITO_PUMP:precipitation_prediction",
     "dwf_level": "DARROW_VITO_PUMP:DWFLEVEL",
     "Niveaumeting 1 Ontvangtpunt VG1": "DARROW_VITO_PUMP:LEVEL", # this is sensor 1106LT01, this is in the excel-list, but does not have a unitType or UnitTag yet.
-    # "predict_precip_0": "DARROW_VITO_PUMP:PRECIPITATION0",
-    # "predict_precip_1": "DARROW_VITO_PUMP:PRECIPITATION1",
-    # "predict_precip_2": "DARROW_VITO_PUMP:PRECIPITATION2",
-    # "predict_precip_3": "DARROW_VITO_PUMP:PRECIPITATION3",
-    # "predict_precip_4": "DARROW_VITO_PUMP:PRECIPITATION4",
+    "predict_precip_0": "DARROW_VITO_PUMP:PRECIPITATION0",
+    "predict_precip_1": "DARROW_VITO_PUMP:PRECIPITATION1",
+    "predict_precip_2": "DARROW_VITO_PUMP:PRECIPITATION2",
+    "predict_precip_3": "DARROW_VITO_PUMP:PRECIPITATION3",
+    "predict_precip_4": "DARROW_VITO_PUMP:PRECIPITATION4",
     "temp": "DARROW_VITO_PUMP:TEMPERATURE", # This needs to be the water temperature sensor closest to inlet. In the list now this seems to be 1613TT11= WDD_DARROW_TILBURG_AT2:DARROW_AERATION_T_TEMP_onl
     "pH meting _VW 1": "DARROW_VITO_PUMP:pH meting _VW 1",
      "predict_rwzi_precip": "DARROW_VITO_PUMP:predict_rwzi_precip",
@@ -26,8 +26,8 @@ MAPPING = {
      "pred_time_of_day_cos": "DARROW_VITO_PUMP:pred_time_of_day_cos",
      "pred_day_of_week_sin": "DARROW_VITO_PUMP:pred_day_of_week_sin",
      "pred_day_of_week_cos": "DARROW_VITO_PUMP:pred_day_of_week_cos",
-    #  "pred_holidays": "DARROW_VITO_PUMP:pred_holidays",
-    #  "pred_temp": "DARROW_VITO_PUMP:pred_temp",
+     "pred_holidays": "DARROW_VITO_PUMP:pred_holidays",
+     "pred_temp": "DARROW_VITO_PUMP:pred_temp",
     "NH4": "DARROW_VITO_PUMP:NH4",# training data available in tests/testing_data (from temporary sensor)
     "Geleidsbaarheidmeting_Manifold 1": "DARROW_VITO_PUMP:Geleidsbaarheidmeting_Manifold 1", # = sensor 1207QT07, unittype and unittag not available yet
     "CODeq": "DARROW_VITO_PUMP:CODeq",# training data available in tests/testing_data (from temporary sensor)
