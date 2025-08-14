@@ -1,6 +1,6 @@
 MAPPING = {
     "TIME": "TIME",
-    # "Debietmeting_Supply screw pumping station 2": "DARROW_VITO_PUMP:DISCHARGE",
+    "Debietmeting_Supply screw pumping station 2": "DARROW_VITO_PUMP:DISCHARGE", # this is sensor 1106FT01, this is in the excel-list, but does not have a unitType or UnitTag yet
     # "precip": "DARROW_VITO_PUMP:PRECIPITATION",
     # "temp": "DARROW_VITO_PUMP:temperature",
     # "rolling_precip": "DARROW_VITO_PUMP:rolling_precipitation",
