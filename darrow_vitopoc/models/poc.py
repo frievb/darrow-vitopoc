@@ -33,7 +33,7 @@ from tensorflow.keras import regularizers
 from ..simulation import predictions
 from ..translations import MAPPING
 
-SIM = "darrow_vitopoc"
+SIM = "finetune_optuna_final24hr_relu_corr_best250"
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -379,7 +379,7 @@ class VITOpred:
 
         self._model = model
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
@@ -718,3 +718,4 @@ class VITOpred:
         model.predict_ahead_hours = model.metadata["prediction_ahead"]  # needed for prediction models
 
         return model
+
