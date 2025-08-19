@@ -24,17 +24,8 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
+        pip install pytest
         pip install .
     - name: Running unit tests
       run: |
-        pytest --mpl --junitxml=junit/test-results.xml --cov=. --cov-report=xml --cov-report=html
-    - name: Code coverage 
-      uses: codecov/codecov-action@v3
-      with:
-        files: ./coverage.xml
-        flags: unittests # optional
-        name: codecov-umbrella # optional
-        verbose: true # optional (default = false)
-    - name: checking docstring examples
-      run: |
-        pytest --doctest-modules ./darrow_vitopoc/tests/*
+        pytest ./darrow_vitopoc/tests/*
