@@ -3,6 +3,7 @@ trigger:
     include:
     - master
     - build/*
+  pr: none
   paths:
     include:
     - darrow_vitopoc/_version.py
