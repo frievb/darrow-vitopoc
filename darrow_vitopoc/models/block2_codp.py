@@ -937,7 +937,7 @@ class VITOpred_codp:
 
 
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
 
     def plot_batch_trend_results(self, dataconcat, pred_batch_label):
