@@ -335,7 +335,7 @@ predictions = {
             "splitdata": "random",
             "learning_rate": 9.727527974361664e-05,
             "batch_size": 32,
-            "epochs": 1500,
+            "epochs": 1500, 
             "patience": 1500,
             "restore_weights": True,
             "lossfun": "mse",

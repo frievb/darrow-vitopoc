@@ -102,7 +102,7 @@ class VITOpred_flow_24hr_full:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"), # used to be: UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
                 ],
                 max_lookback=datetime.timedelta(days=24 * 3),
             ),
@@ -542,7 +542,8 @@ class VITOpred_flow_24hr_full:
         # -----------
         # from input data to VITO x_train, y_train
         unpacked_data_original = pd.concat(input_data.values(), axis=1)
-        unpacked_data = unpacked_data_original.drop(["DARROW_VITO_PUMP:DISCHARGE"], axis=1)
+        # discharge_col = unpacked_data_original.columns[unpacked_data_original.columns.str.contains("DISCHARGE")].values[0]
+        unpacked_data = unpacked_data_original.drop(["DARROW_VITO_PUMP:DISCHARGE"], axis=1) 
         self.metadata["input_data"] = unpacked_data.columns
         # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
@@ -600,7 +601,7 @@ class VITOpred_flow_24hr_full:
         self._model = model
         self._model_flow = model_flow
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
