@@ -85,7 +85,7 @@ predictions = {
         },
         "location": "screw2",
         "target_type": "flow",
-        "target_data": "DARROW_VITO_PUMP:DISCHARGE",
+        "target_data": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl", #"DARROW_VITO_PUMP:DISCHARGE",
         "input_data":
             ["DARROW_VITO_PUMP:LEVEL"],
         "remove_input": None,
