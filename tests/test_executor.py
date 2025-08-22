@@ -3,8 +3,8 @@ from pathlib import Path
 
 from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
-from darrow_vitopoc.models.old.poc import VITOpred
-from darrow_vitopoc.models.old.poc_24hr import VITOpred_flow_24hr
+# from darrow_vitopoc.models.old.poc import VITOpred
+# from darrow_vitopoc.models.old.poc_24hr import VITOpred_flow_24hr
 from darrow_vitopoc.models.poc_24hr_full import VITOpred_flow_24hr_full
 
 import unittest
