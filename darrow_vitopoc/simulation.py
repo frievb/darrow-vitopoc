@@ -26,7 +26,7 @@ predictions = {
             "splitdata": "timeseries",
             "learning_rate": 0.0053,
             "batch_size": 64,
-            "epochs": 5,
+            "epochs": 150,
             "patience": 5,
             "restore_weights": False
         },

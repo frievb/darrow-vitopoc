@@ -592,8 +592,8 @@ class VITOpred_flow_24hr_full:
         history = model.fit(
             x_train,
             y_train,
-            batch_size=256,
-            epochs=50,
+            batch_size=self.metadata["prediction_model"]["batch_size"],
+            epochs=self.metadata["prediction_model"]["epochs"],
             validation_split=0.1,
             verbose=0,
             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
@@ -615,6 +615,16 @@ class VITOpred_flow_24hr_full:
             regl1=self.metadata2["prediction_model"]["regl1"],
             regl2=self.metadata2["prediction_model"]["regl2"],
             activation=self.metadata2["prediction_model"]["activation"],
+        )
+
+        flow_history =  model_flow.fit(
+            x_train,
+            y_train,
+            batch_size=self.metadata2["prediction_model"]["batch_size"],
+            epochs=self.metadata2["prediction_model"]["epochs"],
+            validation_split=0.1,
+            verbose=0,
+            callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
         )
 
         # add models to self
@@ -979,9 +989,10 @@ class VITOpred_flow_24hr_full:
         for index_start, row in y_predict.iterrows():
             for it_col, col in enumerate(y_predict.columns):
                 indices.append(index_start + timedelta(hours=it_col))
-                values.append(y_predict.loc[index_start, col]) #values.append(y_predict.loc[index_start].loc[col])
+                values.append(y_predict.loc[index_start].loc[col]) # values.append(y_predict.loc[index_start, col]) #values.append(y_predict.loc[index_start].loc[col])
         level_prepared = pd.DataFrame(values, index=indices)
         level_prepared.columns = ["pred_level"]
+        #potential introduction of nans, later dealt with it
         flow_corresponding = pd.DataFrame(unpacked_data_discharge[self.metadata2["target_data"]].reindex(level_prepared.index))
 
         dataset_level2flow = pd.concat([level_prepared, flow_corresponding],axis=1)
@@ -992,6 +1003,11 @@ class VITOpred_flow_24hr_full:
         # ---------------------------
         x_test_discharge = dataset_level2flow_resc.iloc[:,1]
         y_test_discharge = dataset_level2flow_resc.iloc[:,0]
+        # take care of nans in predicted level
+        if x_test_discharge.isna().sum() != 0:
+            x_test_discharge = x_test_discharge.dropna()
+            y_test_discharge= y_test_discharge.loc[y_test_discharge.index.intersection(x_test_discharge.index)]
+
         model_flow = self._model_flow
         y_predict_flow = pd.DataFrame(model_flow.predict(x_test_discharge))
 
