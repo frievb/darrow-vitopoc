@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 0.0.7
+
+- test_interface for all 4 model structures
+- tags in flow model adapted to tags in Haskoning infrastructure (as much as possible)
+- circumvent potential creation of nans in dataframe to output
+- fix train and test data for flow model
+- requirements file adapted: necessary package versions added
 ## Version 0.0.6
 
 - Extend to 24 hour predictions, not just 12 hours.
