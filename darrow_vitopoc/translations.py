@@ -1,6 +1,6 @@
 MAPPING = {
     "TIME": "TIME",
-    "Debietmeting_Supply screw pumping station 2": "DARROW_VITO_PUMP:DISCHARGE", # this is sensor 1106FT01, this is in the excel-list, but does not have a unitType or UnitTag yet
+    "Debietmeting_Supply screw pumping station 2": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl", #"DARROW_VITO_PUMP:DISCHARGE", # this is sensor 1106FT01, this is in the excel-list, but does not have a unitType or UnitTag yet
     "precip": "DARROW_VITO_PUMP:PRECIPITATION",
     "rolling_precip": "DARROW_VITO_PUMP:rolling_precipitation",
     "time_of_day_sin": "DARROW_VITO_PUMP:time_of_day_sin",
@@ -12,7 +12,7 @@ MAPPING = {
     "dwf": "DARROW_VITO_PUMP:dwf",
     "precip_prediction": "DARROW_VITO_PUMP:precipitation_prediction",
     "dwf_level": "DARROW_VITO_PUMP:DWFLEVEL",
-    "Niveaumeting 1 Ontvangtpunt VG1": "DARROW_VITO_PUMP:LEVEL", # this is sensor 1106LT01, this is in the excel-list, but does not have a unitType or UnitTag yet.
+    "Niveaumeting 1 Ontvangtpunt VG1": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl", #"DARROW_VITO_PUMP:LEVEL", # this is sensor 1106LT01, this is in the excel-list, but does not have a unitType or UnitTag yet.
     # "predict_precip_0": "DARROW_VITO_PUMP:PRECIPITATION0",
     # "predict_precip_1": "DARROW_VITO_PUMP:PRECIPITATION1",
     # "predict_precip_2": "DARROW_VITO_PUMP:PRECIPITATION2",
@@ -32,4 +32,8 @@ MAPPING = {
     "CODeq": "DARROW_VITO_PUMP:CODeq",# training data available in tests/testing_data (from temporary sensor)
     "CODfeq": "DARROW_VITO_PUMP:CODfeq", # training data available in tests/testing_data (from temporary sensor)
     "predict_precip_rhdhv_nowcast": "DARROW_VITO_PUMP:predict_precip_rhdhv_nowcast", # = precipitation 
+    
+    "DARROW_VITO_PUMP:DISCHARGE": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+    "DARROW_VITO_PUMP:LEVEL": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl",
+    "DARROW_VITO_PUMP:TEMPERATURE": "WDD_DARROW_TILBURG_AT2:DARROW_AERATION_T_TEMP_onl",
 }

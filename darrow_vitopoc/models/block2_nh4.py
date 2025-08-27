@@ -886,7 +886,7 @@ class VITOpred_nh4:
         self._rescale_info = rescale_info
         self._model = model
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
 
     def plot_batch_trend_results(self, dataconcat, pred_batch_label):

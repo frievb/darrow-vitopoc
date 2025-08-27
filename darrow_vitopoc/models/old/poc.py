@@ -30,8 +30,8 @@ from twinn_ml_interface.objectmodels import (
 import keras
 from tensorflow.keras import regularizers
 
-from ..simulation import predictions
-from ..translations import MAPPING
+from ...simulation import predictions
+from ...translations import MAPPING
 
 SIM = "finetune_optuna_final24hr_relu_corr_best250"
 

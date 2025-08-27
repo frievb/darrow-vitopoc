@@ -102,10 +102,18 @@ class VITOpred_flow_24hr_full:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"), # used to be: UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
                 ],
                 max_lookback=datetime.timedelta(days=24 * 3),
             ),
+            DataLabelConfigTemplate(
+                data_level=DataLevel.SENSOR,
+                unit_tag_templates=[
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"),
+                ],
+                max_lookback=datetime.timedelta(days=24 * 3),
+            ),
+
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
@@ -190,10 +198,23 @@ class VITOpred_flow_24hr_full:
             InputData: Preprocessed input data.
 
         """
-        # TODO: Probably the things now happening in `pred_model.py` should happen here,
+        # TODO: 
+        # note Maarten: Probably the things now happening in `pred_model.py` should happen here,
         # but then based on the `input_data`. Also, all derived data should be created here.
         # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
         # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
+        
+        # renaming input data (in case coming from local names)
+        keys_to_remove = []
+        dict_to_append = {}
+        for k, v in input_data.items():
+            if k in MAPPING:
+                dict_to_append[MAPPING[k]] = v.rename(MAPPING, axis = 1)
+                keys_to_remove.append(k)
+
+        temp =[input_data.pop(k, None) for k in keys_to_remove]
+        input_data.update(dict_to_append)
+
         return InputData({k: pd.DataFrame(v[k]) for k, v in input_data.items()})
 
     def validate_input_data(
@@ -537,12 +558,13 @@ class VITOpred_flow_24hr_full:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
-
+        
         # LEVEL MODEL
         # -----------
         # from input data to VITO x_train, y_train
         unpacked_data_original = pd.concat(input_data.values(), axis=1)
-        unpacked_data = unpacked_data_original.drop(["DARROW_VITO_PUMP:DISCHARGE"], axis=1)
+        # discharge_col = unpacked_data_original.columns[unpacked_data_original.columns.str.contains("DISCHARGE")].values[0]
+        unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1) 
         self.metadata["input_data"] = unpacked_data.columns
         # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
@@ -570,8 +592,8 @@ class VITOpred_flow_24hr_full:
         history = model.fit(
             x_train,
             y_train,
-            batch_size=256,
-            epochs=50,
+            batch_size=self.metadata["prediction_model"]["batch_size"],
+            epochs=self.metadata["prediction_model"]["epochs"],
             validation_split=0.1,
             verbose=0,
             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
@@ -579,8 +601,8 @@ class VITOpred_flow_24hr_full:
 
         # FLOW MODEL
         # ----------
-        unpacked_data_flow = unpacked_data_original[["DARROW_VITO_PUMP:DISCHARGE",
-                                                "DARROW_VITO_PUMP:LEVEL"]]
+        unpacked_data_flow = unpacked_data_original[["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+                                                "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"]]
         x_train, y_train = self.dataset_to_input_target_discharge(dataset=unpacked_data_flow,
                                                                   metadata=self.metadata2)
 
@@ -595,12 +617,22 @@ class VITOpred_flow_24hr_full:
             activation=self.metadata2["prediction_model"]["activation"],
         )
 
+        flow_history =  model_flow.fit(
+            x_train,
+            y_train,
+            batch_size=self.metadata2["prediction_model"]["batch_size"],
+            epochs=self.metadata2["prediction_model"]["epochs"],
+            validation_split=0.1,
+            verbose=0,
+            callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
+        )
+
         # add models to self
         # ------------------
         self._model = model
         self._model_flow = model_flow
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
@@ -873,7 +905,7 @@ class VITOpred_flow_24hr_full:
         # -----------------
         # from input data to VITO x_train, y_train
         unpacked_data_original = pd.concat(input_data.values(), axis=1)
-        unpacked_data = unpacked_data_original.drop(["DARROW_VITO_PUMP:DISCHARGE"], axis=1)
+        unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1)
         self.metadata["input_data"] = unpacked_data.columns
         x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
 
@@ -942,9 +974,9 @@ class VITOpred_flow_24hr_full:
 
         # LEVEL 2 FLOW
         # ------------
-        self.target_from_prediction = "DARROW_VITO_PUMP:DISCHARGE"
-        unpacked_data_discharge = unpacked_data_original[["DARROW_VITO_PUMP:DISCHARGE",
-                                                "DARROW_VITO_PUMP:LEVEL"]]
+        self.target_from_prediction = "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl" # "DARROW_VITO_PUMP:DISCHARGE"
+        unpacked_data_discharge = unpacked_data_original[["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+                                                "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"]]
         # x_test, y_test = self.dataset_to_input_target_discharge(dataset=unpacked_data_discharge, metadata=self.metadata2)
 
         # get prediction data
@@ -957,9 +989,10 @@ class VITOpred_flow_24hr_full:
         for index_start, row in y_predict.iterrows():
             for it_col, col in enumerate(y_predict.columns):
                 indices.append(index_start + timedelta(hours=it_col))
-                values.append(y_predict.loc[index_start].loc[col])
+                values.append(y_predict.loc[index_start].loc[col]) # values.append(y_predict.loc[index_start, col]) #values.append(y_predict.loc[index_start].loc[col])
         level_prepared = pd.DataFrame(values, index=indices)
         level_prepared.columns = ["pred_level"]
+        #potential introduction of nans, later dealt with it
         flow_corresponding = pd.DataFrame(unpacked_data_discharge[self.metadata2["target_data"]].reindex(level_prepared.index))
 
         dataset_level2flow = pd.concat([level_prepared, flow_corresponding],axis=1)
@@ -970,6 +1003,11 @@ class VITOpred_flow_24hr_full:
         # ---------------------------
         x_test_discharge = dataset_level2flow_resc.iloc[:,1]
         y_test_discharge = dataset_level2flow_resc.iloc[:,0]
+        # take care of nans in predicted level
+        if x_test_discharge.isna().sum() != 0:
+            x_test_discharge = x_test_discharge.dropna()
+            y_test_discharge= y_test_discharge.loc[y_test_discharge.index.intersection(x_test_discharge.index)]
+
         model_flow = self._model_flow
         y_predict_flow = pd.DataFrame(model_flow.predict(x_test_discharge))
 

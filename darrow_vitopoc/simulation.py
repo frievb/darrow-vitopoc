@@ -26,7 +26,7 @@ predictions = {
             "splitdata": "timeseries",
             "learning_rate": 0.0053,
             "batch_size": 64,
-            "epochs": 5,
+            "epochs": 150,
             "patience": 5,
             "restore_weights": False
         },
@@ -85,7 +85,7 @@ predictions = {
         },
         "location": "screw2",
         "target_type": "flow",
-        "target_data": "DARROW_VITO_PUMP:DISCHARGE",
+        "target_data": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl", #"DARROW_VITO_PUMP:DISCHARGE",
         "input_data":
             ["DARROW_VITO_PUMP:LEVEL"],
         "remove_input": None,
@@ -335,7 +335,7 @@ predictions = {
             "splitdata": "random",
             "learning_rate": 9.727527974361664e-05,
             "batch_size": 32,
-            "epochs": 1500,
+            "epochs": 1500, 
             "patience": 1500,
             "restore_weights": True,
             "lossfun": "mse",
