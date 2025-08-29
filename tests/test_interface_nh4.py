@@ -1,7 +1,7 @@
 from twinn_ml_interface.interface import ModelInterfaceV4
 from twinn_ml_interface.objectmodels import MetaDataLogger, Unit, UnitTag, Tag
 
-from darrow_vitopoc.models.block2_nh4 import FutureNH4
+from darrow_future.models.block2_nh4 import FutureNH4
 from twinn_ml_interface.mocks import ConfigurationMock
 import unittest
 

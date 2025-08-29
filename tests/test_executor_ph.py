@@ -3,7 +3,7 @@ from pathlib import Path
 
 from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
-from darrow_vitopoc.models.block2_ph import FutureOther
+from darrow_future.models.block2_ph import FutureOther
 
 import unittest
 

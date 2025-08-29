@@ -1292,7 +1292,7 @@ class FutureNH4:
 
         return y_predict, y_test, rmsecalc
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -1317,12 +1317,15 @@ class FutureNH4:
         y_predict, y_test, rsmecalc = self.predict_and_transform(model, x_test, y_test, metadata, rescale_info,
                                                             dataset)
 
-        plt.figure()
-        plt.scatter(y_test, y_predict,alpha=0.25)
-        minmin = min(y_test.min().min(), y_predict.min().min())
-        maxmax = max(y_test.max().max(), y_predict.max().max())
-        plt.plot([minmin, maxmax], [minmin, maxmax], c='k')
-        plt.show()
+        # TODO Confirm with VITO if this is the correct time index.
+        y_predict.index = y_test.index
+        if plot:
+            plt.figure()
+            plt.scatter(y_test, y_predict,alpha=0.25)
+            minmin = min(y_test.min().min(), y_predict.min().min())
+            maxmax = max(y_test.max().max(), y_predict.max().max())
+            plt.plot([minmin, maxmax], [minmin, maxmax], c='k')
+            plt.show()
 
         predict_data = self.timeseries_to_dump(y_predict)
 

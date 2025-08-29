@@ -22,7 +22,7 @@ if RHDHV_OUT_BLOCK2:
 ```
 * please mind in this VITO code, there is still a hard coded path! Apologies:
 ````python
-train_melted.to_parquet(r"C:\repos\darrow-vitopoc\tests\testing_data\in\train_block2_{}.parquet".format(metadata["target_data"]))
+train_melted.to_parquet(r"C:\repos\darrow-future\tests\testing_data\in\train_block2_{}.parquet".format(metadata["target_data"]))
 ````
 * I just run that from a run_model.py run (specify the sim you want to generate data for cf. internal VITO word file!), and pause at `print('done')`
 
@@ -32,7 +32,7 @@ train_melted.to_parquet(r"C:\repos\darrow-vitopoc\tests\testing_data\in\train_bl
 * models/block2_ph.py contains the block2 code
 * i added references to this in the __init__.py's
 * poc holds the inflow model (fyi)
-* have a look at `darrow_vitopoc/translations.py` to be sure every input data name from the VITO repo is translated to the haskoning repo!
+* have a look at `darrow_future/translations.py` to be sure every input data name from the VITO repo is translated to the haskoning repo!
 
 ## inside test_executor_ph.py
 * we go to:
@@ -46,8 +46,8 @@ preprocessed_data = model.preprocess(input_data)
 ````
 
 # The specific B2 model: block2_ph.py
-* see `darrow_vitopoc/models/block2_ph.py`, class VITOpred_ph`
-* To pick your model, change `SIM = "b2_ph"` at row 41 of `block2_ph`, this refers to the different metadata files inside `darrow_vitopoc/simulation.py`
+* see `darrow_future/models/block2_ph.py`, class VITOpred_ph`
+* To pick your model, change `SIM = "b2_ph"` at row 41 of `block2_ph`, this refers to the different metadata files inside `darrow_future/simulation.py`
   * many block2 models use the exact same architecture, so you can just change this in `simulation.py`
   * NH4 and CODp however, will need a seperate onboarding, they don't follow this architecture!
 * the rescaling etc, is done inside ```train``` itself

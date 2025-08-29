@@ -67,7 +67,7 @@ class LinregressResult:
             self.intercept_stderr = intercept_stderr
 
 class FutureOther:
-    model_type_name: str = "future_other"
+    model_type_name: str = "future_other_single"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION

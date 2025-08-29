@@ -15,7 +15,7 @@ logging.getLogger("sam").setLevel(logging.WARNING)
 
 
 BASE_DIR = Path(__file__).parent.parent
-SIM = "darrow_vitopoc"
+SIM = "darrow_future"
 
 
 def rescale_data(dataset, type_scaling, metadata):

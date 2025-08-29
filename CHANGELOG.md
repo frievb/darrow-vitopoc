@@ -1,5 +1,14 @@
 # Changelog
 
+## Version 0.0.8
+
+- Renamed all the darrow-vitopoc mentions. 
+- Renamed models for clarity.
+- Removed linting pipeline. 
+- Added some unit tags for InflowLevel and CODP. 
+- Added time index to NH4 model.
+- Fixed prediction output format.
+
 ## Version 0.0.7
 
 - test_interface for all 4 model structures
@@ -7,6 +16,7 @@
 - circumvent potential creation of nans in dataframe to output
 - fix train and test data for flow model
 - requirements file adapted: necessary package versions added
+
 ## Version 0.0.6
 
 - Extend to 24 hour predictions, not just 12 hours.
