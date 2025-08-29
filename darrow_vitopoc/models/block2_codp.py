@@ -68,8 +68,8 @@ class LinregressResult:
             self.stderr = stderr
             self.intercept_stderr = intercept_stderr
 
-class VITOpred_codp:
-    model_type_name: str = "vitopocforecast"
+class FutureCODP:
+    model_type_name: str = "future_codp"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -90,7 +90,7 @@ class VITOpred_codp:
             UnitTagTemplate | UnitTag: The unit tag of the model target,
             either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE"))
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl")
 
     @staticmethod
     def get_data_config_template() -> list[DataLabelConfigTemplate]:
@@ -109,23 +109,17 @@ class VITOpred_codp:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
+                max_lookback=datetime.timedelta(hours=24 * 3),
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_NOORD:PURE_DARROW_VITO_PRECIPITATION_PREDICTION"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
-            ),
-            DataLabelConfigTemplate(
-                data_level=DataLevel.WEATHER,
-                unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
-                ],
-                horizon=datetime.timedelta(hours=48),
+                max_lookback=datetime.timedelta(hours=24 * 3),
+                horizon=datetime.timedelta(hours=24),
             ),
         ]
 
@@ -136,7 +130,8 @@ class VITOpred_codp:
         Returns:
            UnitTagTemplate, UnitTag: The unit tag of the model's output, either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE_FORECAST"))
+        # TODO Communicate result tag with Ton and change if necessary
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_CODP_CONC_PREDICTION")
 
     @staticmethod
     def get_train_window_finder_config_template() -> (
@@ -1104,12 +1099,22 @@ class VITOpred_codp:
         -------
 
         """
-        # todo skip this for now
-        # predictdata.columns = [self.target_from_prediction]
-        predictdata_list = []
-        predictdata_list.append(predictdata)
+        # Haskoning requires the prediction to be a continuous timeseries so we made these changes.
+        # It might be possible that we get rid of the nowcast part in case of infrastructure limitations.
 
-        return predictdata_list
+        # Getting all the nowcasts until the newest point
+        nowcast = predictdata.iloc[:-1, 0]
+        nowcast.name = "Mu"
+        # Getting the 24hr forecast
+        forecast = predictdata.iloc[-1, :]
+
+        # This name is actually the last timestamp (as  Timestamp object)
+        forecast_start_index = forecast.name
+        forecast.index = pd.date_range(start=forecast_start_index, periods=len(forecast), freq='H')
+        forecast.name = "Mu"
+        prediction = pd.concat([nowcast, forecast], axis="rows").to_frame()
+
+        return [prediction]
 
     def flatten_results_with_lag_timeseries_direct(self,y_predict, ref, metadata):
         """
@@ -1391,7 +1396,7 @@ class VITOpred_codp:
 
         return y_predict, y_test, rmsecalc
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -1449,38 +1454,38 @@ class VITOpred_codp:
         predict_assemble = predict_assemble.dropna()
         target_assemble = target_assemble.dropna()
 
+        if plot:
+            fig = plt.figure(figsize=(8, 8))
+            colors = cm.viridis(np.linspace(0, 1, len(columns)))
 
-        fig = plt.figure(figsize=(8, 8))
-        colors = cm.viridis(np.linspace(0, 1, len(columns)))
+            # Plot 1:1 line
+            plt.plot([target_assemble.min().min(), target_assemble.max().max()],
+                     [target_assemble.min().min(), target_assemble.max().max()],
+                     'k--', label='1:1 line')
 
-        # Plot 1:1 line
-        plt.plot([target_assemble.min().min(), target_assemble.max().max()],
-                 [target_assemble.min().min(), target_assemble.max().max()],
-                 'k--', label='1:1 line')
+            # Plot each time step
+            nRMSE_list = []
+            for i, col in enumerate(columns):
+                y_true = target_assemble[col]
+                y_pred = predict_assemble[col]
+                rmse = mean_squared_error(y_true, y_pred, squared=False)
+                target_min = y_true.min()
+                target_max = y_true.max()
+                nrmse = rmse / (target_max - target_min)
+                nRMSE_list.append(nrmse)
+                plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
+            avg_nRMSE = np.mean(nRMSE_list)
 
-        # Plot each time step
-        nRMSE_list = []
-        for i, col in enumerate(columns):
-            y_true = target_assemble[col]
-            y_pred = predict_assemble[col]
-            rmse = mean_squared_error(y_true, y_pred, squared=False)
-            target_min = y_true.min()
-            target_max = y_true.max()
-            nrmse = rmse / (target_max - target_min)
-            nRMSE_list.append(nrmse)
-            plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
-        avg_nRMSE = np.mean(nRMSE_list)
+            # Final plot adjustments
+            plt.xlabel('Actual')
+            plt.ylabel('Predicted')
+            plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
+            plt.legend(loc='best', fontsize='small')
+            plt.grid(True)
+            plt.axis('equal')
+            plt.tight_layout()
 
-        # Final plot adjustments
-        plt.xlabel('Actual')
-        plt.ylabel('Predicted')
-        plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
-        plt.legend(loc='best', fontsize='small')
-        plt.grid(True)
-        plt.axis('equal')
-        plt.tight_layout()
-
-        plt.show()
+            plt.show()
 
         # STEP 2 COD to CODp transformation
         # ----------------------------------
@@ -1539,27 +1544,28 @@ class VITOpred_codp:
         time_steps = [f"t+{i}" for i in range(horizon)]
 
         # Plot
-        fig, axs = plt.subplots(max_examples, 1, figsize=(10, 3 * max_examples), sharex=True)
+        if plot:
+            fig, axs = plt.subplots(max_examples, 1, figsize=(10, 3 * max_examples), sharex=True)
 
-        if max_examples == 1:
-            axs = [axs]  # make it iterable
+            if max_examples == 1:
+                axs = [axs]  # make it iterable
 
-        for ax, idx in zip(axs, example_indices):
-            cod_series = predict_assemble.iloc[idx].values
-            true_series = target_assemble.iloc[idx].values
+            for ax, idx in zip(axs, example_indices):
+                cod_series = predict_assemble.iloc[idx].values
+                true_series = target_assemble.iloc[idx].values
 
-            pred_series = cod_feq_all.iloc[idx].values
+                pred_series = cod_feq_all.iloc[idx].values
 
-            ax.plot(time_steps, cod_series, label='Predicted COD', marker='o')
-            ax.plot(time_steps, true_series, label='Target COD', marker='.')
-            ax.plot(time_steps, pred_series, label='Predicted CODfeq', marker='x')
-            ax.set_title(f"Sample index: {idx}")
-            ax.set_ylabel("COD")
-            ax.legend()
+                ax.plot(time_steps, cod_series, label='Predicted COD', marker='o')
+                ax.plot(time_steps, true_series, label='Target COD', marker='.')
+                ax.plot(time_steps, pred_series, label='Predicted CODfeq', marker='x')
+                ax.set_title(f"Sample index: {idx}")
+                ax.set_ylabel("COD")
+                ax.legend()
 
-        axs[-1].set_xlabel("Forecast Horizon")
-        plt.tight_layout()
-        plt.show()
+            axs[-1].set_xlabel("Forecast Horizon")
+            plt.tight_layout()
+            plt.show()
 
         predict_data = self.timeseries_to_dump(cod_feq_all)
 

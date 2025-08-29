@@ -60,8 +60,8 @@ class NEPOCHLogger(keras.callbacks.Callback):
                 )
             )
 
-class VITOpred_flow_24hr_full:
-    model_type_name: str = "vitopocforecast_flow_24hr_full"
+class FutureInfluentFlow:
+    model_type_name: str = "future_influent_flow"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -867,11 +867,22 @@ class VITOpred_flow_24hr_full:
         -------
 
         """
-        predictdata.columns = [self.target_from_prediction]
-        predictdata_list = []
-        predictdata_list.append(predictdata)
+        # Haskoning requires the prediction to be a continuous timeseries so we made these changes.
+        # It might be possible that we get rid of the nowcast part in case of infrastructure limitations.
 
-        return predictdata_list
+        # Getting all the nowcasts until the newest point
+        nowcast = predictdata.iloc[:-1, 0]
+        nowcast.name = "Mu"
+        # Getting the 24hr forecast
+        forecast = predictdata.iloc[-1, :]
+
+        # This name is actually the last timestamp (as  Timestamp object)
+        forecast_start_index = forecast.name
+        forecast.index = pd.date_range(start=forecast_start_index, periods=len(forecast), freq='H')
+        forecast.name = "Mu"
+        prediction = pd.concat([nowcast, forecast], axis="rows").to_frame()
+
+        return [prediction]
 
     def convert_level2flow(self, predictdata):
         """

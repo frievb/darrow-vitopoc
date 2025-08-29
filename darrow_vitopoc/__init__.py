@@ -1,12 +1,12 @@
 from .models import VITOpred
-from .models import VITOpred_ph
-from .models import VITOpred_nh4
-from .models import VITOpred_codp
+from .models import FutureOther
+from .models import FutureNH4
+from .models import FutureCODP
 
 __all__ = [
     "VITOpred",
-    "VITOpred_ph",
-    "VITOpred_nh4",
-    "VITOpred_codp"
+    "FutureOther",
+    "FutureNH4",
+    "FutureCODP"
 
 ]

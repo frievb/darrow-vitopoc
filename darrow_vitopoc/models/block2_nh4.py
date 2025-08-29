@@ -67,8 +67,8 @@ class LinregressResult:
             self.stderr = stderr
             self.intercept_stderr = intercept_stderr
 
-class VITOpred_nh4:
-    model_type_name: str = "vitopocforecast"
+class FutureNH4:
+    model_type_name: str = "future_nh4"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -313,7 +313,7 @@ class VITOpred_nh4:
 
     @staticmethod
     def R2MSEloss(y_true, y_pred):
-        result = VITOpred_nh4.linregress_keras(y_true, y_pred)
+        result = FutureNH4.linregress_keras(y_true, y_pred)
 
         r2 = result.rvalue ** 2
 
@@ -368,7 +368,7 @@ class VITOpred_nh4:
 
         # loss function
         if lossfun == "R2MSEloss":
-            loss_sel = VITOpred_nh4.R2MSEloss
+            loss_sel = FutureNH4.R2MSEloss
         else:
             loss_sel = lossfun
 
@@ -1053,12 +1053,22 @@ class VITOpred_nh4:
         -------
 
         """
-        # todo skip this for now
-        # predictdata.columns = [self.target_from_prediction]
-        predictdata_list = []
-        predictdata_list.append(predictdata)
+        # Haskoning requires the prediction to be a continuous timeseries so we made these changes.
+        # It might be possible that we get rid of the nowcast part in case of infrastructure limitations.
 
-        return predictdata_list
+        # Getting all the nowcasts until the newest point
+        nowcast = predictdata.iloc[:-1, 0]
+        nowcast.name = "Mu"
+        # Getting the 24hr forecast
+        forecast = predictdata.iloc[-1, :]
+
+        # This name is actually the last timestamp (as  Timestamp object)
+        forecast_start_index = forecast.name
+        forecast.index = pd.date_range(start=forecast_start_index, periods=len(forecast), freq='H')
+        forecast.name = "Mu"
+        prediction = pd.concat([nowcast, forecast], axis="rows").to_frame()
+
+        return [prediction]
 
     def flatten_results_with_lag_timeseries_direct(self,y_predict, ref, metadata):
         """

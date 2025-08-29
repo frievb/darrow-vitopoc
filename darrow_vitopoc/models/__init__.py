@@ -1,11 +1,11 @@
 from .old.poc import VITOpred
-from .block2_ph import VITOpred_ph
-from .block2_nh4 import VITOpred_nh4
-from .block2_codp import VITOpred_codp
+from .block2_ph import FutureOther
+from .block2_nh4 import FutureNH4
+from .block2_codp import FutureCODP
 
 __all__ = [
     "VITOpred",
-    "VITOpred_ph",
-    "VITOpred_nh4",
-    "VITOpred_codp"
+    "FutureOther",
+    "FutureNH4",
+    "FutureCODP"
 ]

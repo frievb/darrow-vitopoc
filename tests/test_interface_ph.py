@@ -1,7 +1,7 @@
 from twinn_ml_interface.interface import ModelInterfaceV4
 from twinn_ml_interface.objectmodels import MetaDataLogger, Unit, UnitTag, Tag
 
-from darrow_vitopoc.models.block2_ph import VITOpred_ph
+from darrow_vitopoc.models.block2_ph import FutureOther
 from twinn_ml_interface.mocks import ConfigurationMock
 import unittest
 
@@ -23,9 +23,9 @@ class TestModelFollowsInterface(unittest.TestCase):
                 UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
             ],
         )
-        pocanomaly = VITOpred_ph.initialize(configuration_mock, MetaDataLogger())
+        pocanomaly = FutureOther.initialize(configuration_mock, MetaDataLogger())
         if not isinstance(pocanomaly, ModelInterfaceV4):
-            raise TypeError(f"{VITOpred_ph.__name__} does not conform to the Protocol {ModelInterfaceV4.__name__}.")
+            raise TypeError(f"{FutureOther.__name__} does not conform to the Protocol {ModelInterfaceV4.__name__}.")
 
 
 if __name__ == "__main__":
