@@ -9,6 +9,9 @@ import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
 from sklearn.metrics import mean_squared_error
+from sklearn.preprocessing import MinMaxScaler
+from tensorflow.keras.models import load_model
+
 
 from twinn_ml_interface.input_data import InputData
 from twinn_ml_interface.interface import ModelInterfaceV4
@@ -30,10 +33,11 @@ from twinn_ml_interface.objectmodels import (
 import keras
 from tensorflow.keras import regularizers
 
-from ..simulation import predictions
-from ..translations import MAPPING
+from ...simulation import predictions
+from ...translations import MAPPING
 
-SIM = "darrow_vitopoc"
+SIM = "finetune_optuna_final24hr_relu_corr_best250"
+BASE_DIR = Path(__file__).parent.parent
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -53,9 +57,8 @@ class NEPOCHLogger(keras.callbacks.Callback):
                 )
             )
 
-
-class VITOpred:
-    model_type_name: str = "vitopocforecast"
+class VITOpred_flow_24hr:
+    model_type_name: str = "vitopocforecast_flow_24hr"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -238,6 +241,61 @@ class VITOpred:
         model.compile(loss="mse", optimizer=keras.optimizers.Adam(), metrics=["mae", "mse"])
         return model
 
+    def create_model_LSTM(self,
+                          input_dim=1,
+                          output_dim=1,
+                          hidden_layers=0,
+                          neurons=1,
+                          regl1=0.001,
+                          regl2=0.0001,
+                          activation="relu",
+                          input_dim2=None,
+                          adamParam={"lr": 0.001,
+                                     "b1": 0.9,
+                                     "b2": 0.999,
+                                     "e": 1e-7}):
+        """
+        LSTM model in keras
+
+        :param input_dim:
+        :param output_dim:
+        :param hidden_layers:
+        :param neurons:
+        :param regl1:
+        :param regl2:
+        :param activation:
+        :param input_dim2:
+        :return:
+        """
+        model = keras.models.Sequential()
+        if hidden_layers == 1:
+            model.add(keras.layers.LSTM(neurons,
+                                        input_shape=input_dim2,
+                                        activation=activation,
+                                        kernel_regularizer=regularizers.l2(regl2)))
+        else:
+            model.add(keras.layers.LSTM(neurons,
+                                        input_shape=input_dim2,
+                                        activation=activation,
+                                        kernel_regularizer=regularizers.l2(regl2),
+                                        return_sequences=True))
+            additional_layers = hidden_layers - 1
+            for layer in range(additional_layers):
+                model.add(keras.layers.LSTM(neurons,
+                                            activation=activation,
+                                            kernel_regularizer=regularizers.l2(regl2),
+                                            return_sequences=True))
+            model.add(keras.layers.LSTM(neurons))
+        model.add(keras.layers.Dense(output_dim))
+        model.compile(loss='mse',
+                      optimizer=keras.optimizers.Adam(learning_rate=adamParam["lr"],
+                                                        beta_1=adamParam["b1"],
+                                                        beta_2=adamParam["b2"],
+                                                        epsilon=adamParam["e"]),metrics=['mae','mse'])
+
+        return model
+
+
     def series_to_supervised_variable_lag(self, data, n_in=1, n_out=1, dropnan=True):
         1 if type(data) is list else data.shape[1]  # noqa: E721
         df = pd.DataFrame(data)
@@ -283,6 +341,25 @@ class VITOpred:
             agg.dropna(inplace=True)
         return agg
 
+    def rescale_data(self,dataset, type_scaling):
+        """
+
+        :param dataset:
+        :param type_scaling:
+        :return:
+        """
+
+        metadata = self.metadata
+
+        if type_scaling == "minmax":
+            scaler_inputs = MinMaxScaler()
+            rescaled_data = scaler_inputs.fit_transform(dataset)
+            rescale_info = scaler_inputs
+            dataset.loc[:, :] = rescaled_data
+
+
+        return dataset, rescale_info
+
     def dataset_to_input_target(self, dataset, metadata):
         """
         from ModelInterfacev4 to workable x_train and y_train dataframes for a keras ANN model
@@ -296,6 +373,10 @@ class VITOpred:
         dataset_target = dataset[translated_target]
         dataset.insert(0, translated_target + "_target", dataset_target)
         self.target_from_prediction = translated_target
+
+        # rescale data
+        dataset, self.rescale_info = self.rescale_data(dataset=dataset,
+                                                 type_scaling=metadata["prediction_model"]["rescaling"])
 
         # variable input lag for each variable or the same?
         if type(self.metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten  # noqa: E721
@@ -338,6 +419,34 @@ class VITOpred:
 
         return estimator, y
 
+    def lstm_reshaping(self, data, features):
+        """
+
+        go from 2D input (rows = samples, columns = features AND timesteps, var1 t+1 var2 t+1 var 1 t+2 var2 t+2 etc)
+        to a 3D input for keras LSTM: (samples, timesteps, features)
+
+        :return:
+        """
+        output = []
+        for df in data:
+            for var in range(features):
+                columns_with_var = [col for col in df.columns if 'var{}(t'.format(var + 1) in col]
+                sliced2d = df[columns_with_var]  # (samples, timestap)
+                sliced2darr = np.array(sliced2d)
+                if var == 0:
+                    sliced3d = sliced2darr
+                    sliced3d = np.expand_dims(sliced3d, axis=2)
+                else:
+                    sliced3d = np.concatenate((sliced3d, np.expand_dims(sliced2darr, axis=2)), axis=2)
+            output.append(sliced3d)
+
+        x_train = output[0]
+
+
+        return x_train
+
+
+
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
         """Train a model.
 
@@ -351,10 +460,19 @@ class VITOpred:
         """
         # from input data to VITO x_train, y_train
         unpacked_data = pd.concat(input_data.values(), axis=1)
+        self.metadata["input_data"] = unpacked_data.columns
+
+        # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
 
+        # LSTM reshaping
+        x_train = self.lstm_reshaping(data=[x_train],
+                                      features=len(self.metadata["input_data"]))
+
+        input_dim2 = (x_train.shape[1], x_train.shape[2])
+
         # define model
-        model = self.create_model(
+        model = self.create_model_LSTM(
             input_dim=x_train.shape[1],
             output_dim=self.metadata["prediction_model"]["output_dim"],
             hidden_layers=self.metadata["prediction_model"]["hidden_layers"],
@@ -362,7 +480,7 @@ class VITOpred:
             regl1=self.metadata["prediction_model"]["regl1"],
             regl2=self.metadata["prediction_model"]["regl2"],
             activation=self.metadata["prediction_model"]["activation"],
-            input_dim2=None,
+            input_dim2=input_dim2,
         )
 
         # Callback to stop training if validation loss does not improve for 100 epochs.
@@ -379,7 +497,7 @@ class VITOpred:
 
         self._model = model
 
-        return float(history.model.get_metrics_result()["mse"].numpy()), None
+        return float(history.model.get_metrics_result()["mse"]), None
 
     def flatten_results_with_lag_timeseries(self, y_predict, ref, predahead):
         """
@@ -582,6 +700,24 @@ class VITOpred:
         if metadata["plot_trend_batch_preds"]:
             self.plot_batch_trend_results(dataconcat, pred_batch_label)
 
+    def convert_predictions(self,data, minval=0, maxval=1):
+        """
+
+        :param data:
+        :param scalerinfo:
+        :return:
+        """
+        if self.metadata["prediction_model"]["rescaling"] == "minmax":
+            # assuming we always put target as first column in dataset
+            scalar_max = self.rescale_info.data_max_[0]
+            scalar_min = self.rescale_info.data_min_[0]
+
+            #  rescale back
+            X = (((data - minval) / (maxval - minval)) * (scalar_max - scalar_min)) + scalar_min
+
+
+        return X
+
     def timeseries_to_dump(self, predictdata):
         """
         convert a single pd dataframe with predictions into a list
@@ -602,6 +738,23 @@ class VITOpred:
 
         return predictdata_list
 
+    def convert_level2flow(self, predictdata):
+        """
+
+        Parameters
+        ----------
+        predictdata
+
+        Returns
+        -------
+
+        """
+        level2flow_model = "level2flow_simple___2024_11_06_T08_12_26"
+        model_path = os.path.join(BASE_DIR, "darrow_vitopoc", "tests", "testing_data", "in",
+                                  level2flow_model, "kerasmodel.h5")
+        model = load_model(model_path)
+
+
     def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
@@ -615,11 +768,23 @@ class VITOpred:
         """
         # from input data to VITO x_train, y_train
         unpacked_data = pd.concat(input_data.values(), axis=1)
+        self.metadata["input_data"] = unpacked_data.columns
         x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
+
+
+        # LSTM reshaping
+        x_test = self.lstm_reshaping(data=[x_test],
+                                      features=len(self.metadata["input_data"]))
+
+        input_dim2 = (x_test.shape[1], x_test.shape[2])
 
         # predict
         model = self._model
         y_predict = pd.DataFrame(model.predict(x_test))
+
+        # transform back to original values
+        y_predict = self.convert_predictions(data=y_predict)
+        y_test = self.convert_predictions(data=y_test)
 
         # test plots
         self.scatter_prediction(
