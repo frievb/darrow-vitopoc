@@ -1293,9 +1293,6 @@ class FutureOther:
         """
         MODE = "predict"
         dataset = pd.concat(input_data.values(), axis=1)
-        plt.figure()
-        plt.plot(dataset.index,dataset.iloc[:,0])
-        plt.show()
 
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
