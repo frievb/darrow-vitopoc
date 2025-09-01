@@ -1280,7 +1280,7 @@ class FutureOther:
 
         return y_predict, y_test, rmsecalc
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -1336,38 +1336,38 @@ class FutureOther:
         target_assemble = target_assemble.dropna()
 
         # remove nan rows
+        if plot:
+            fig = plt.figure(figsize=(8, 8))
+            colors = cm.viridis(np.linspace(0, 1, len(columns)))
 
-        fig = plt.figure(figsize=(8, 8))
-        colors = cm.viridis(np.linspace(0, 1, len(columns)))
+            # Plot 1:1 line
+            plt.plot([target_assemble.min().min(), target_assemble.max().max()],
+                     [target_assemble.min().min(), target_assemble.max().max()],
+                     'k--', label='1:1 line')
 
-        # Plot 1:1 line
-        plt.plot([target_assemble.min().min(), target_assemble.max().max()],
-                 [target_assemble.min().min(), target_assemble.max().max()],
-                 'k--', label='1:1 line')
+            # Plot each time step
+            nRMSE_list = []
+            for i, col in enumerate(columns):
+                y_true = target_assemble[col]
+                y_pred = predict_assemble[col]
+                rmse = mean_squared_error(y_true, y_pred, squared=False)
+                target_min = y_true.min()
+                target_max = y_true.max()
+                nrmse = rmse / (target_max - target_min)
+                nRMSE_list.append(nrmse)
+                plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
+            avg_nRMSE = np.mean(nRMSE_list)
 
-        # Plot each time step
-        nRMSE_list = []
-        for i, col in enumerate(columns):
-            y_true = target_assemble[col]
-            y_pred = predict_assemble[col]
-            rmse = mean_squared_error(y_true, y_pred, squared=False)
-            target_min = y_true.min()
-            target_max = y_true.max()
-            nrmse = rmse / (target_max - target_min)
-            nRMSE_list.append(nrmse)
-            plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
-        avg_nRMSE = np.mean(nRMSE_list)
+            # Final plot adjustments
+            plt.xlabel('Actual')
+            plt.ylabel('Predicted')
+            plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
+            plt.legend(loc='best', fontsize='small')
+            plt.grid(True)
+            plt.axis('equal')
+            plt.tight_layout()
 
-        # Final plot adjustments
-        plt.xlabel('Actual')
-        plt.ylabel('Predicted')
-        plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
-        plt.legend(loc='best', fontsize='small')
-        plt.grid(True)
-        plt.axis('equal')
-        plt.tight_layout()
-
-        plt.show()
+            plt.show()
 
         predict_data = self.timeseries_to_dump(predict_assemble)
 

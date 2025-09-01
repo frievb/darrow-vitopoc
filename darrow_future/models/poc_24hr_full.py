@@ -895,7 +895,7 @@ class FutureInfluentLevel:
         model = load_model(model_path)
 
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool=False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -929,31 +929,31 @@ class FutureInfluentLevel:
         y_predict = self.convert_predictions(data=y_predict)
         y_test = self.convert_predictions(data=y_test)
 
-        # test plots
-        self.scatter_prediction(
-            y_predict=y_predict,
-            ref=y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=False,
-            plot_lag_correction=True,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-        )
-
-        plot_lag_correction = False
-        if self.metadata["prediction_ahead"] > 1:
-            plot_lag_correction = True
-        self.plot_model_performance(
-            y_predict,
-            y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=self.metadata["save_plot"],
-            plot_lag_correction=plot_lag_correction,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-            targetname=self.metadata["target_type"],
-            label_pred_batch=True,
-        )
+        if plot:
+            # test plots
+            self.scatter_prediction(
+                y_predict=y_predict,
+                ref=y_test,
+                filename="temp",
+                metadata=self.metadata,
+                saveplot=False,
+                plot_lag_correction=True,
+                predahead=self.metadata["prediction_model"]["output_dim"],
+            )
+            plot_lag_correction = False
+            if self.metadata["prediction_ahead"] > 1:
+                plot_lag_correction = True
+            self.plot_model_performance(
+                y_predict,
+                y_test,
+                filename="temp",
+                metadata=self.metadata,
+                saveplot=self.metadata["save_plot"],
+                plot_lag_correction=plot_lag_correction,
+                predahead=self.metadata["prediction_model"]["output_dim"],
+                targetname=self.metadata["target_type"],
+                label_pred_batch=True,
+            )
 
         # prediction metric
         # prediction_mse = prediction_metric(y_predict,y_test)
@@ -1021,16 +1021,17 @@ class FutureInfluentLevel:
         y_test_flow = self.convert_predictions(data=y_test_discharge)
         y_predict_flow.index = y_test_flow.index
 
-        # test plots
-        self.scatter_prediction(
-            y_predict=y_predict_flow,
-            ref=y_test_flow,
-            filename="temp",
-            metadata=self.metadata2,
-            saveplot=False,
-            plot_lag_correction=False,
-            predahead=self.metadata2["prediction_model"]["output_dim"],
-        )
+        if plot:
+            # test plots
+            self.scatter_prediction(
+                y_predict=y_predict_flow,
+                ref=y_test_flow,
+                filename="temp",
+                metadata=self.metadata2,
+                saveplot=False,
+                plot_lag_correction=False,
+                predahead=self.metadata2["prediction_model"]["output_dim"],
+            )
 
         # go from flat list again to 24 columns (each for one hr pred ahead)
         # ------------------------------------------------------------------
@@ -1062,21 +1063,21 @@ class FutureInfluentLevel:
 
         self.metadata2["prediction_ahead"] = 24
         self.metadata2["prediction_model"]["output_dim"] = 24
-
-        plot_lag_correction = False
-        if self.metadata2["prediction_ahead"] > 1:
-            plot_lag_correction = True
-        self.plot_model_performance(
-            y_predict_flow_transformed,
-            y_test_flow_transformed,
-            filename="temp",
-            metadata=self.metadata2,
-            saveplot=self.metadata2["save_plot"],
-            plot_lag_correction=plot_lag_correction,
-            predahead=self.metadata2["prediction_model"]["output_dim"],
-            targetname=self.metadata2["target_type"],
-            label_pred_batch=True,
-        )
+        if plot:
+            plot_lag_correction = False
+            if self.metadata2["prediction_ahead"] > 1:
+                plot_lag_correction = True
+            self.plot_model_performance(
+                y_predict_flow_transformed,
+                y_test_flow_transformed,
+                filename="temp",
+                metadata=self.metadata2,
+                saveplot=self.metadata2["save_plot"],
+                plot_lag_correction=plot_lag_correction,
+                predahead=self.metadata2["prediction_model"]["output_dim"],
+                targetname=self.metadata2["target_type"],
+                label_pred_batch=True,
+            )
 
         # prediction metric
         # prediction_mse = prediction_metric(y_predict,y_test)
