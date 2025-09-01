@@ -168,7 +168,7 @@ class FutureOther:
         -------
 
         """
-        self.metadata = predictions[sim]
+        self.metadata = predictions[sim].copy()
 
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.
