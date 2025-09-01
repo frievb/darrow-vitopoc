@@ -88,7 +88,7 @@ class FutureOther:
             UnitTagTemplate | UnitTag: The unit tag of the model target,
             either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE"))
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl")
 
     @staticmethod
     def get_data_config_template() -> list[DataLabelConfigTemplate]:
@@ -107,23 +107,17 @@ class FutureOther:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
+                max_lookback=datetime.timedelta(hours=24 * 3),
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_NOORD:PURE_DARROW_VITO_PRECIPITATION_PREDICTION"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
-            ),
-            DataLabelConfigTemplate(
-                data_level=DataLevel.WEATHER,
-                unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
-                ],
-                horizon=datetime.timedelta(hours=48),
+                max_lookback=datetime.timedelta(hours=24 * 3),
+                horizon=datetime.timedelta(hours=24),
             ),
         ]
 
