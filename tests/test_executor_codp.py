@@ -17,6 +17,24 @@ BASE_DIR = Path(__file__).parent.parent
 
 class TestModelWithLocalExecutor(unittest.TestCase):
     def test_model_with_local_executor(self):
+
+        def load_metadata(self, sim):
+            from darrow_future.simulation import predictions
+            self.metadata = predictions[sim]
+            self.metadata['prediction_model']["epochs"] = 1
+
+        def load_metadata_codp(self, sim_cod, sim_codp):
+            from darrow_future.simulation import predictions
+            self.cod_metadata = predictions[sim_cod]
+            self.cod_metadata_codp = predictions[sim_codp]
+
+            self.cod_metadata['prediction_model']["epochs"] = 1
+            self.cod_metadata_codp['prediction_model']["epochs"] = 1
+
+        FutureCODP.load_metadata = load_metadata
+        FutureCODP.load_metadata_codp = load_metadata_codp
+
+
         config = LocalConfig(
             model=FutureCODP,
             train_data_path=BASE_DIR / "tests/testing_data/in/train_block2_codp_combined.parquet",
