@@ -6,14 +6,14 @@ trigger:
   pr: none
   paths:
     include:
-    - darrow_vitopoc/_version.py
+    - darrow_future/_version.py
 
 pool:
   vmImage: 'ubuntu-latest'
 
 jobs:
 - job: buildPackage
-  displayName: Build darrow-vitopoc package
+  displayName: Build darrow-future package
   strategy:
     matrix:
       Python310:
@@ -29,8 +29,8 @@ jobs:
 
   # On non-master branches, we change the version to the dev one
   - script: |
-      sed -i '/__version__/d' darrow_vitopoc/_version.py
-      sed -i 's/__dev_version__/__version__/g' darrow_vitopoc/_version.py
+      sed -i '/__version__/d' darrow_future/_version.py
+      sed -i 's/__dev_version__/__version__/g' darrow_future/_version.py
     condition: and(succeeded(), ne(variables['Build.SourceBranch'], 'refs/heads/master'))
     displayName: set dev build
 

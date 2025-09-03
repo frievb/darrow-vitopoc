@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import datetime
 import random
-import pytz
 
 import dill as pickle
 import numpy as np
@@ -39,7 +38,9 @@ import tensorflow as tf
 from ..simulation import predictions
 from ..translations import MAPPING
 
-SIM = "b2_nh4_for_onboarding"
+SIM_COD = "b2_cod_go"
+SIM_CODp = "b2_cod_feq2"
+
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -67,8 +68,8 @@ class LinregressResult:
             self.stderr = stderr
             self.intercept_stderr = intercept_stderr
 
-class VITOpred_nh4:
-    model_type_name: str = "vitopocforecast"
+class FutureCODP:
+    model_type_name: str = "future_codp"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -79,7 +80,7 @@ class VITOpred_nh4:
 
     def __init__(self, target: UnitTag):
         self.target = target
-        self.load_metadata(SIM)
+        self.load_metadata_codp(SIM_COD,SIM_CODp)
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -89,7 +90,7 @@ class VITOpred_nh4:
             UnitTagTemplate | UnitTag: The unit tag of the model target,
             either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE"))
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl")
 
     @staticmethod
     def get_data_config_template() -> list[DataLabelConfigTemplate]:
@@ -108,23 +109,17 @@ class VITOpred_nh4:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
+                max_lookback=datetime.timedelta(hours=24 * 3),
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_NOORD:PURE_DARROW_VITO_PRECIPITATION_PREDICTION"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
-            ),
-            DataLabelConfigTemplate(
-                data_level=DataLevel.WEATHER,
-                unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
-                ],
-                horizon=datetime.timedelta(hours=48),
+                max_lookback=datetime.timedelta(hours=24 * 3),
+                horizon=datetime.timedelta(hours=24),
             ),
         ]
 
@@ -135,7 +130,8 @@ class VITOpred_nh4:
         Returns:
            UnitTagTemplate, UnitTag: The unit tag of the model's output, either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE_FORECAST"))
+        # TODO Communicate result tag with Ton and change if necessary
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_CODP_CONC_PREDICTION")
 
     @staticmethod
     def get_train_window_finder_config_template() -> (
@@ -176,6 +172,16 @@ class VITOpred_nh4:
 
         """
         self.metadata = predictions[sim]
+
+    def load_metadata_codp(self, sim_cod,sim_codp):
+        """
+
+        Returns
+        -------
+
+        """
+        self.cod_metadata = predictions[sim_cod]
+        self.cod_metadata_codp = predictions[sim_codp]
 
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.
@@ -313,7 +319,7 @@ class VITOpred_nh4:
 
     @staticmethod
     def R2MSEloss(y_true, y_pred):
-        result = VITOpred_nh4.linregress_keras(y_true, y_pred)
+        result = VITOpred_ph.linregress_keras(y_true, y_pred)
 
         r2 = result.rvalue ** 2
 
@@ -368,7 +374,7 @@ class VITOpred_nh4:
 
         # loss function
         if lossfun == "R2MSEloss":
-            loss_sel = VITOpred_nh4.R2MSEloss
+            loss_sel = VITOpred_ph.R2MSEloss
         else:
             loss_sel = lossfun
 
@@ -625,7 +631,7 @@ class VITOpred_nh4:
                 rescaled_data = scaler_inputs.fit_transform(dataset)
             # i need to reuse scale from train set, so that raw data is treated the same way as in train
             elif mode == "predict":
-                scaler_inputs = self._rescale_info
+                scaler_inputs = self._rescale_info[metadata["single_timestep"]]
                 rescaled_data = scaler_inputs.transform(dataset)
             rescale_info = scaler_inputs
             dataset.loc[:, :] = rescaled_data
@@ -790,30 +796,7 @@ class VITOpred_nh4:
         # --------------------------------------------------
         # 5 - subset selection (RWA, DWF, omit bad data,...)
         # --------------------------------------------------
-
-        if metadata.get("omit_timeslices", True):
-            for timeslice in metadata["omit_timeslices"]:
-                # to datetime
-                tz = pytz.timezone('Europe/Amsterdam')
-                start_str = timeslice[0]
-                end_str = timeslice[1]
-
-                splitstring = start_str.split("-")
-                day = int(splitstring[0])
-                month = int(splitstring[1])
-                year = int(splitstring[2])
-                start = datetime.datetime(year, month, day)
-                start_dt = tz.localize(start)
-
-                splitstring = end_str.split("-")
-                day = int(splitstring[0])
-                month = int(splitstring[1])
-                year = int(splitstring[2])
-                end = datetime.datetime(year, month, day)
-                end_dt = tz.localize(end)
-
-                y = y.loc[~((estimator.index >= start_dt) & (estimator.index <= end_dt))]
-                estimator = estimator.loc[~((estimator.index >= start_dt) & (estimator.index <= end_dt))]
+        # not needed for RHDHV onboarding, but available in VITO code
 
         # --------------------
         # 6 - train test set
@@ -848,43 +831,106 @@ class VITOpred_nh4:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
-        # from input data to VITO x_train, y_train
+
+        # STEP 1: TRAIN COD MODEL
+        # ------------------------
+        # unpack the data
         dataset = pd.concat(input_data.values(), axis=1)
+        MODE = "train"
 
         # rename variables to RHDHV
-        self.metadata["target_data"] = MAPPING[self.metadata["target_data"]]
-        self.metadata["input_data"] = [MAPPING[x] for x in self.metadata["input_data"]]
+        self.cod_metadata["target_data"] = MAPPING[self.cod_metadata["target_data"]]
+        self.cod_metadata["input_data"] = [MAPPING[x] for x in self.cod_metadata["input_data"]]
 
+        self.cod_metadata["simname"] = SIM_COD
+
+        # START LOOP - A MODEL FOR EACH HOUR
+        # ----------------------------------
+        self._model_container = dict()  # to store models
+        self._rescale_info = dict()
+        for direct_t in range(self.cod_metadata["prediction_ahead"]):
+            dataset_copy = dataset.copy()
+
+            # get inputs and target (estimator and y)
+            self.cod_metadata["single_timestep"] = direct_t
+
+            x_val, y_val, input_dim2, estimator, y, dataset_copy, rescale_info, metadata, dataset_ori = self.input_preprocessing(
+                self.cod_metadata, dataset_copy, mode=MODE)
+
+            # Launches the model specified in simulation.py - usually, create_model is used here (model_type)
+            model = self.create_model_R2MSE(
+                input_dim=estimator.shape[1],
+                output_dim=1,
+                hidden_layers=self.cod_metadata["prediction_model"]["hidden_layers"],
+                neurons=self.cod_metadata["prediction_model"]["neurons"],
+                regl1=self.cod_metadata["prediction_model"]["regl1"],
+                regl2=self.cod_metadata["prediction_model"]["regl2"],
+                activation=self.cod_metadata["prediction_model"]["activation"],
+                input_dim2=input_dim2,
+                adamParam={"lr": self.cod_metadata["prediction_model"]["learning_rate"],
+                           "b1": 0.9,
+                           "b2": 0.999,
+                           "e": 1e-7},
+                lossfun=self.cod_metadata["prediction_model"]["lossfun"],
+                r2mse_ratio=self.cod_metadata["prediction_model"]["r2mse_ratio"]
+            )
+
+            history = self.train_model(model,
+                                       estimator,
+                                       y,
+                                       batch_size=self.cod_metadata["prediction_model"]["batch_size"],
+                                       epochs=self.cod_metadata["prediction_model"]["epochs"],
+                                       patience=self.cod_metadata["prediction_model"]["patience"],
+                                       restore_weights=self.cod_metadata["prediction_model"]["restore_weights"])
+            self._rescale_info[direct_t] = rescale_info
+            self._model_container[direct_t] = model
+            self._model = model
+
+        # redo scaling here just for COD, since I only need this one (the on used in create_prediction_direct contains more columns other than TSS)
+        scaler_cod = MinMaxScaler()
+        cod_values = dataset[["DARROW_VITO_PUMP:CODeq"]]  # must be 2D
+        rescaled_data = scaler_cod.fit_transform(cod_values)
+        rescale_info_cod = scaler_cod
+        self._rescale_info_cod = rescale_info_cod
+
+        # STEP 2 : TRAIN COD feq MODEL
+        # -----------------------------
+        self.cod_metadata_codp["target_data"] = MAPPING[self.cod_metadata_codp["target_data"]]
+        self.cod_metadata_codp["input_data"] = [MAPPING[x] for x in self.cod_metadata_codp["input_data"]]
+
+        self.cod_metadata_codp["simname"] = SIM_CODp
         x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
-            self.metadata, dataset, mode="train")
+            self.cod_metadata_codp, dataset, mode="train")
 
         # Launches the model specified in simulation.py - usually, create_model is used here (model_type)
         model = self.create_model_R2MSE(
             input_dim=estimator.shape[1],
-            output_dim=metadata["prediction_model"]["output_dim"],
-            hidden_layers=metadata["prediction_model"]["hidden_layers"],
-            neurons=metadata["prediction_model"]["neurons"],
-            regl1=metadata["prediction_model"]["regl1"],
-            regl2=metadata["prediction_model"]["regl2"],
-            activation=metadata["prediction_model"]["activation"],
+            output_dim=self.cod_metadata_codp["prediction_model"]["output_dim"],
+            hidden_layers=self.cod_metadata_codp["prediction_model"]["hidden_layers"],
+            neurons=self.cod_metadata_codp["prediction_model"]["neurons"],
+            regl1=self.cod_metadata_codp["prediction_model"]["regl1"],
+            regl2=self.cod_metadata_codp["prediction_model"]["regl2"],
+            activation=self.cod_metadata_codp["prediction_model"]["activation"],
             input_dim2=input_dim2,
-            adamParam={"lr": metadata["prediction_model"]["learning_rate"],
+            adamParam={"lr": self.cod_metadata_codp["prediction_model"]["learning_rate"],
                        "b1": 0.9,
                        "b2": 0.999,
                        "e": 1e-7},
-            lossfun=metadata["prediction_model"]["lossfun"],
-            r2mse_ratio=metadata["prediction_model"]["r2mse_ratio"]
+            lossfun=self.cod_metadata_codp["prediction_model"]["lossfun"],
+            r2mse_ratio=self.cod_metadata_codp["prediction_model"]["r2mse_ratio"]
         )
 
         history = self.train_model(model,
                                    estimator,
                                    y,
-                                   batch_size=metadata["prediction_model"]["batch_size"],
-                                   epochs=metadata["prediction_model"]["epochs"],
-                                   patience=metadata["prediction_model"]["patience"],
-                                   restore_weights=metadata["prediction_model"]["restore_weights"])
-        self._rescale_info = rescale_info
-        self._model = model
+                                   batch_size=self.cod_metadata_codp["prediction_model"]["batch_size"],
+                                   epochs=self.cod_metadata_codp["prediction_model"]["epochs"],
+                                   patience=self.cod_metadata_codp["prediction_model"]["patience"],
+                                   restore_weights=self.cod_metadata_codp["prediction_model"]["restore_weights"])
+        self._rescale_info_codp = rescale_info
+        self._model_codp = model
+
+
 
         return float(history.model.get_metrics_result()["mse"]), None
 
@@ -1053,12 +1099,22 @@ class VITOpred_nh4:
         -------
 
         """
-        # todo skip this for now
-        # predictdata.columns = [self.target_from_prediction]
-        predictdata_list = []
-        predictdata_list.append(predictdata)
+        # Haskoning requires the prediction to be a continuous timeseries so we made these changes.
+        # It might be possible that we get rid of the nowcast part in case of infrastructure limitations.
 
-        return predictdata_list
+        # Getting all the nowcasts until the newest point
+        nowcast = predictdata.iloc[:-1, 0]
+        nowcast.name = "Mu"
+        # Getting the 24hr forecast
+        forecast = predictdata.iloc[-1, :]
+
+        # This name is actually the last timestamp (as  Timestamp object)
+        forecast_start_index = forecast.name
+        forecast.index = pd.date_range(start=forecast_start_index, periods=len(forecast), freq='H')
+        forecast.name = "Mu"
+        prediction = pd.concat([nowcast, forecast], axis="rows").to_frame()
+
+        return [prediction]
 
     def flatten_results_with_lag_timeseries_direct(self,y_predict, ref, metadata):
         """
@@ -1232,6 +1288,64 @@ class VITOpred_nh4:
 
         return X
 
+    def get_time_dayweekyear(self,df, test_plot=False):
+        """
+        datetime must be included in the df's index
+
+        :return:
+        """
+        df['time_of_day'] = df.index.hour
+        df['day_of_week'] = df.index.dayofweek
+        df['day_of_year'] = df.index.dayofyear
+
+        # Calculate sine-like functions for each time component
+        max_time_of_day = 24  # Maximum value will be reached every day
+        max_day_of_week = 7  # Maximum value will be reached every week
+        max_day_of_year = 365  # Maximum value will be reached every year
+
+        df['time_of_day_sin'] = np.sin((2 * np.pi * df['time_of_day']) / max_time_of_day)
+        df['day_of_week_sin'] = np.sin((2 * np.pi * df['day_of_week']) / max_day_of_week)
+        df['day_of_year_sin'] = np.sin((2 * np.pi * df['day_of_year']) / max_day_of_year)
+
+        df['time_of_day_cos'] = np.cos((2 * np.pi * df['time_of_day']) / max_time_of_day)
+        df['day_of_week_cos'] = np.cos((2 * np.pi * df['day_of_week']) / max_day_of_week)
+        df['day_of_year_cos'] = np.cos((2 * np.pi * df['day_of_year']) / max_day_of_year)
+
+        # clean up
+        keep_these_cols = ["time_of_day_sin",
+                           "day_of_week_sin",
+                           "day_of_year_sin",
+                           "time_of_day_cos",
+                           "day_of_week_cos",
+                           "day_of_year_cos"
+                           ]
+        df = df[keep_these_cols]
+
+        # tesplot
+        if test_plot:
+            plt.figure(figsize=(15, 5))
+            plt.subplot(3, 1, 1)
+            plt.plot(df['time_of_day_sin'])
+            plt.plot(df['time_of_day_cos'])
+            plt.title('day')
+
+            plt.subplot(3, 1, 2)
+            plt.plot(df['day_of_week_sin'])
+            plt.plot(df['day_of_week_cos'])
+            plt.title('week')
+
+            plt.subplot(3, 1, 3)
+            plt.plot(df['day_of_year_sin'])
+            plt.plot(df['day_of_year_cos'])
+            plt.title('year')
+
+            plt.show()
+
+        df2 = df.copy()
+        df2.rename(columns=MAPPING, inplace=True)
+
+        return df2
+
     def predict_and_transform(self, model, x_test, y_test, metadata, rescale_info, dataset):
         """
         wrapper for prediction and transformation to final results an evaluation criteria
@@ -1282,7 +1396,7 @@ class VITOpred_nh4:
 
         return y_predict, y_test, rmsecalc
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -1293,28 +1407,167 @@ class VITOpred_nh4:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
+        MODE = "predict"
         dataset = pd.concat(input_data.values(), axis=1)
 
-        x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori = self.input_preprocessing(
-                self.metadata, dataset,mode="predict")
+        # STEP 1 - predict COD
+        # ---------------------------------
 
-        # prepate for prediction
-        model = self._model
-        x_test = estimator
-        y_test = y
+        # START LOOP - A MODEL FOR EACH HOUR
+        # ----------------------------------
+        for direct_t in range(self.cod_metadata["prediction_ahead"]):
+            dataset_copy = dataset.copy()
 
-        # predict
-        y_predict, y_test, rsmecalc = self.predict_and_transform(model, x_test, y_test, metadata, rescale_info,
-                                                            dataset)
+            # get inputs and target (estimator and y)
+            self.cod_metadata["single_timestep"] = direct_t
+            x_val, y_val, input_dim2, estimator, y, dataset_copy, rescale_info, metadata, dataset_ori = self.input_preprocessing(
+                self.cod_metadata, dataset_copy,mode=MODE)
 
-        plt.figure()
-        plt.scatter(y_test, y_predict,alpha=0.25)
-        minmin = min(y_test.min().min(), y_predict.min().min())
-        maxmax = max(y_test.max().max(), y_predict.max().max())
-        plt.plot([minmin, maxmax], [minmin, maxmax], c='k')
-        plt.show()
+            # prepare for prediction
+            model = self._model_container[direct_t]
+            x_test = estimator
+            y_test = y
 
-        predict_data = self.timeseries_to_dump(y_predict)
+            # predict
+            y_predict, y_test, rsmecalc = self.predict_and_transform(model, x_test, y_test, metadata, rescale_info,
+                                                                dataset_copy)
+
+
+            # assimilate data for overview plot
+            # ---------------------------------
+            if direct_t == 0:
+                y_predict.index = y_test.index
+                predict_assemble = y_predict
+                target_assemble = y_test
+            else:
+                y_predict.index = y_test.index
+                predict_assemble = pd.concat([predict_assemble, y_predict], axis=1)
+                target_assemble = pd.concat([target_assemble, y_test], axis=1)
+
+        # plot overall results
+        # --------------------
+
+        # 1:1
+        # Set up the plot
+        predict_assemble.columns = target_assemble.columns
+        columns = predict_assemble.columns
+        predict_assemble = predict_assemble.dropna()
+        target_assemble = target_assemble.dropna()
+
+        if plot:
+            fig = plt.figure(figsize=(8, 8))
+            colors = cm.viridis(np.linspace(0, 1, len(columns)))
+
+            # Plot 1:1 line
+            plt.plot([target_assemble.min().min(), target_assemble.max().max()],
+                     [target_assemble.min().min(), target_assemble.max().max()],
+                     'k--', label='1:1 line')
+
+            # Plot each time step
+            nRMSE_list = []
+            for i, col in enumerate(columns):
+                y_true = target_assemble[col]
+                y_pred = predict_assemble[col]
+                rmse = mean_squared_error(y_true, y_pred, squared=False)
+                target_min = y_true.min()
+                target_max = y_true.max()
+                nrmse = rmse / (target_max - target_min)
+                nRMSE_list.append(nrmse)
+                plt.scatter(y_true, y_pred, alpha=0.5, color=colors[i], label=f'{col} (RMSE={rmse:.2f})')
+            avg_nRMSE = np.mean(nRMSE_list)
+
+            # Final plot adjustments
+            plt.xlabel('Actual')
+            plt.ylabel('Predicted')
+            plt.title(f'1:1 Scatter Plot of Predictions vs Actuals. normalized RMSE={avg_nRMSE:.2f}')
+            plt.legend(loc='best', fontsize='small')
+            plt.grid(True)
+            plt.axis('equal')
+            plt.tight_layout()
+
+            plt.show()
+
+        # STEP 2 COD to CODp transformation
+        # ----------------------------------
+        # PREDICT CODp (convert COD results to CODp)
+        # ------------------------------------------
+        # time of COD value
+        cod_times = predict_assemble.index
+
+        # placeholder resulting df
+        cod_feq_all = pd.DataFrame(index=predict_assemble.index)  # or use cod_times if that's more accurate
+
+        for it, cod_value_col in enumerate(predict_assemble):
+            time_indices_of_interest_shifted = cod_times + pd.to_timedelta(it, unit="h")
+            data_to_scale = pd.DataFrame(predict_assemble[cod_value_col])
+            data_to_scale.columns = ["DARROW_VITO_PUMP:CODeq"]
+            cod_value_rescaled = self._rescale_info_cod.transform(data_to_scale)
+            cod_df = pd.DataFrame(cod_value_rescaled, index=time_indices_of_interest_shifted)
+            input_data_time = self.get_time_dayweekyear(cod_df.copy(), test_plot=False)
+            cols2keep = [col for col in self.cod_metadata_codp["input_data"] if col != "DARROW_VITO_PUMP:CODeq"]
+            input_data_time = input_data_time[cols2keep]
+            scaler_time = MinMaxScaler()
+            rescaled_data_time = scaler_time.fit_transform(input_data_time)
+            # Convert rescaled_data_time (numpy array) back to DataFrame
+            rescaled_data_time = pd.DataFrame(
+                rescaled_data_time,
+                index=input_data_time.index  # same index as cod_df
+            )
+            # Merge cod_df and rescaled_data_time
+            merged_df = pd.concat([cod_df, rescaled_data_time], axis=1)
+
+            # predict (convert COD to) cod feq
+            cod_feq = self._model_codp.predict(merged_df)
+            cod_feq_rescaled = self.convert_predictions(data=cod_feq,
+                                                   metadata=self.cod_metadata_codp,
+                                                   scalerinfo=self._rescale_info_codp)
+
+            # append
+            # -------
+            # Make sure cod_feq_rescaled is a flat array
+            cod_feq_rescaled = np.ravel(cod_feq_rescaled)  # ensures it's 1D
+
+            # Add to DataFrame
+            cod_feq_all[f"t+{it}"] = cod_feq_rescaled
+
+        # Sanity check plotting
+        # ---------------------
+        # Parameters
+        n_examples_to_plot = 5
+        max_examples = min(n_examples_to_plot, len(predict_assemble))
+
+        # Choose random row indices
+        example_indices = random.sample(range(len(predict_assemble)), max_examples)
+
+        # Get forecast horizon length
+        horizon = cod_feq_all.shape[1]
+        time_steps = [f"t+{i}" for i in range(horizon)]
+
+        # Plot
+        if plot:
+            fig, axs = plt.subplots(max_examples, 1, figsize=(10, 3 * max_examples), sharex=True)
+
+            if max_examples == 1:
+                axs = [axs]  # make it iterable
+
+            for ax, idx in zip(axs, example_indices):
+                cod_series = predict_assemble.iloc[idx].values
+                true_series = target_assemble.iloc[idx].values
+
+                pred_series = cod_feq_all.iloc[idx].values
+
+                ax.plot(time_steps, cod_series, label='Predicted COD', marker='o')
+                ax.plot(time_steps, true_series, label='Target COD', marker='.')
+                ax.plot(time_steps, pred_series, label='Predicted CODfeq', marker='x')
+                ax.set_title(f"Sample index: {idx}")
+                ax.set_ylabel("COD")
+                ax.legend()
+
+            axs[-1].set_xlabel("Forecast Horizon")
+            plt.tight_layout()
+            plt.show()
+
+        predict_data = self.timeseries_to_dump(cod_feq_all)
 
         return predict_data, None
 
@@ -1359,7 +1612,7 @@ class VITOpred_nh4:
 
         model.configuration = configuration
         model.logger = logger
-        model.load_metadata(SIM)
+        model.load_metadata(SIM_CODp)
         model.predict_ahead_hours = model.metadata["prediction_ahead"]  # needed for prediction models
 
         return model

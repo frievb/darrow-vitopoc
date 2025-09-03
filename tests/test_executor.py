@@ -3,9 +3,7 @@ from pathlib import Path
 
 from twinn_ml_interface.mocks import LocalConfig, ExecutorMock
 
-# from darrow_vitopoc.models.old.poc import VITOpred
-# from darrow_vitopoc.models.old.poc_24hr import VITOpred_flow_24hr
-from darrow_vitopoc.models.poc_24hr_full import VITOpred_flow_24hr_full
+from darrow_future.models.poc_24hr_full import FutureInfluentLevel
 
 import unittest
 
@@ -48,8 +46,17 @@ BASE_DIR = Path(__file__).parent.parent
 
 class TestModelWithLocalExecutor(unittest.TestCase):
     def test_model_with_local_executor(self):
+
+
+        def load_metadata(self, sim):
+            from darrow_future.simulation import predictions
+            self.metadata = predictions[sim]
+            self.metadata['prediction_model']["epochs"] = 1
+
+        FutureInfluentLevel.load_metadata = load_metadata
+
         config = LocalConfig(
-            model=VITOpred_flow_24hr_full,
+            model=FutureInfluentLevel,
             train_data_path=BASE_DIR / "tests/testing_data/in/train24hr_not_resc_full.parquet",
             prediction_data_path=BASE_DIR / "tests/testing_data/in/test24hr_not_resc_full.parquet",
             model_path=BASE_DIR / "tests/testing_data/interim/models",

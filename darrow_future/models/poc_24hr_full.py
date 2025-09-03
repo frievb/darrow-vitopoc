@@ -2,6 +2,8 @@ from os import PathLike
 import os
 from pathlib import Path
 import datetime
+from datetime import timedelta
+
 import random
 
 import dill as pickle
@@ -33,10 +35,11 @@ from twinn_ml_interface.objectmodels import (
 import keras
 from tensorflow.keras import regularizers
 
-from ...simulation import predictions
-from ...translations import MAPPING
+from ..simulation import predictions
+from ..translations import MAPPING
 
-SIM = "finetune_optuna_final24hr_relu_corr_best250"
+SIM = "finetune_optuna_final24hr_relu_corr_best250"  #
+SIM2 = "level2flow_simple"
 BASE_DIR = Path(__file__).parent.parent
 
 
@@ -57,8 +60,8 @@ class NEPOCHLogger(keras.callbacks.Callback):
                 )
             )
 
-class VITOpred_flow_24hr:
-    model_type_name: str = "vitopocforecast_flow_24hr"
+class FutureInfluentLevel:
+    model_type_name: str = "future_influent_level"
 
     # Model category is based on the output of the model.
     model_category: ModelCategory = ModelCategory.PREDICTION
@@ -70,6 +73,7 @@ class VITOpred_flow_24hr:
     def __init__(self, target: UnitTag):
         self.target = target
         self.load_metadata(SIM)
+        self.load_metadata2(SIM2)
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -98,23 +102,25 @@ class VITOpred_flow_24hr:
             DataLabelConfigTemplate(
                 data_level=DataLevel.SENSOR,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
+                max_lookback=datetime.timedelta(hours=24 * 3),
+            ),
+            DataLabelConfigTemplate(
+                data_level=DataLevel.SENSOR,
+                unit_tag_templates=[
+                    UnitTag.from_string(
+                        "WDD_DARROW_TILBURG_AT2:DARROW_AERATION_T_TEMP_onl"),
+                ],
+                max_lookback=datetime.timedelta(hours=24 * 3),
             ),
             DataLabelConfigTemplate(
                 data_level=DataLevel.WEATHER,
                 unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION")),
+                    UnitTag.from_string("WDD_DARROW_TILBURG_NOORD:PURE_DARROW_VITO_PRECIPITATION_PREDICTION"),
                 ],
-                max_lookback=datetime.timedelta(days=24 * 3),
-            ),
-            DataLabelConfigTemplate(
-                data_level=DataLevel.WEATHER,
-                unit_tag_templates=[
-                    UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("PRECIPITATION_PREDICTION")),
-                ],
-                horizon=datetime.timedelta(hours=48),
+                max_lookback=datetime.timedelta(hours=24 * 3),
+                horizon=datetime.timedelta(hours=24),
             ),
         ]
 
@@ -125,7 +131,7 @@ class VITOpred_flow_24hr:
         Returns:
            UnitTagTemplate, UnitTag: The unit tag of the model's output, either as template or as literal.
         """
-        return UnitTag(Unit("DARROW_VITO_PUMP", "PURE_DARROW_VITO_PUMP", True), Tag("DISCHARGE_FORECAST"))
+        return UnitTag.from_string("WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_PREDICTION")
 
     @staticmethod
     def get_train_window_finder_config_template() -> (
@@ -167,6 +173,15 @@ class VITOpred_flow_24hr:
         """
         self.metadata = predictions[sim]
 
+    def load_metadata2(self, sim):
+        """
+
+        Returns
+        -------
+
+        """
+        self.metadata2 = predictions[sim]
+
     def preprocess(self, input_data: InputData) -> InputData:
         """Preprocess input data before training.
 
@@ -177,10 +192,23 @@ class VITOpred_flow_24hr:
             InputData: Preprocessed input data.
 
         """
-        # TODO: Probably the things now happening in `pred_model.py` should happen here,
+        # TODO: 
+        # note Maarten: Probably the things now happening in `pred_model.py` should happen here,
         # but then based on the `input_data`. Also, all derived data should be created here.
         # Raw data coming in are only DISCHARGE, PRECIPITATION and possibly PRECIPITATION_FORECAST.
         # Anything else we need to discuss with de Dommel if it's possible to have it as raw data.
+        
+        # renaming input data (in case coming from local names)
+        keys_to_remove = []
+        dict_to_append = {}
+        for k, v in input_data.items():
+            if k in MAPPING:
+                dict_to_append[MAPPING[k]] = v.rename(MAPPING, axis = 1)
+                keys_to_remove.append(k)
+
+        temp =[input_data.pop(k, None) for k in keys_to_remove]
+        input_data.update(dict_to_append)
+
         return InputData({k: pd.DataFrame(v[k]) for k, v in input_data.items()})
 
     def validate_input_data(
@@ -318,21 +346,25 @@ class VITOpred_flow_24hr:
             agg.dropna(inplace=True)
         return agg
 
-    def series_to_supervised(self, data, n_in=1, n_out=1, dropnan=True):
-        n_vars = 1 if type(data) is list else data.shape[1]  # noqa: E721
+    def series_to_supervised(self,data, n_in=1, n_out=1, dropnan=True):
+        n_vars = 1 if type(data) is list else data.shape[1]
         df = pd.DataFrame(data)
         cols, names = list(), list()
         # input sequence (t-n, ... t-1)
-        for i in range(n_in, 0, -1):
-            cols.append(df.shift(i))
-            names += [("var%d(t-%d)" % (j + 1, i)) for j in range(n_vars)]
+        if n_in == 0:
+            cols.append(df.shift(0))
+            names += [('var%d(t)' % (j + 1)) for j in range(n_vars)]
+        else:
+            for i in range(n_in, 0, -1):
+                cols.append(df.shift(i))
+                names += [('var%d(t-%d)' % (j + 1, i)) for j in range(n_vars)]
         # forecast sequence (t, t+1, ... t+n)
         for i in range(0, n_out):
             cols.append(df.shift(-i))
             if i == 0:
-                names += [("var%d(t)" % (j + 1)) for j in range(n_vars)]
+                names += [('var%d(t)' % (j + 1)) for j in range(n_vars)]
             else:
-                names += [("var%d(t+%d)" % (j + 1, i)) for j in range(n_vars)]
+                names += [('var%d(t+%d)' % (j + 1, i)) for j in range(n_vars)]
         # put it all together
         agg = pd.concat(cols, axis=1)
         agg.columns = names
@@ -407,15 +439,77 @@ class VITOpred_flow_24hr:
             )
 
             # var 1 is always the target (y) - var 2 - n are the input data (estimators)
-            numb_estimator_cols = len(self.metadata["input_data"]) * int(self.metadata["timelag_input"])
+            if metadata["timelag_input"] == 0:
+                numb_estimator_cols = len(metadata["input_data"])
+            else:
+                numb_estimator_cols = len(metadata["input_data"]) * int(metadata["timelag_input"])
             # select_target_col_ind = len(metadata["input_data"])
 
-        estimator = agg_estimators.iloc[:, 0:numb_estimator_cols]
-        y = agg_y.iloc[:, int(self.metadata["timelag_input"]) :]
-        # if type(metadata["timelag_input"]) is list:
-        #     y = y.iloc[:,0 : select_target_col_ind]
-        # else:
-        #     y = y.iloc[:,::select_target_col_ind]
+        estimator = agg_estimators.iloc[:, 0: numb_estimator_cols]
+        if (metadata["timelag_input"] == 0) and (metadata["prediction_ahead"] <= 1):
+            y = agg_y.iloc[:, 0]
+        elif (metadata["timelag_input"] == 0) and (metadata["prediction_ahead"] > 1):
+            y = agg_y.iloc[:, 1:]
+        else:
+            y = agg_y.iloc[:, int(metadata["timelag_input"]):]
+
+        return estimator, y
+
+    def dataset_to_input_target_discharge(self, dataset, metadata):
+        """
+        from ModelInterfacev4 to workable x_train and y_train dataframes for a keras ANN model
+        Returns
+        -------
+
+        """
+        self.target_from_prediction = metadata["target_data"]
+
+        # rescale data
+        dataset, self.rescale_info = self.rescale_data(dataset=dataset,
+                                                 type_scaling=metadata["prediction_model"]["rescaling"])
+
+        # variable input lag for each variable or the same?
+        if type(metadata["timelag_input"]) is list:  # todo nakijken, geeft mogelijks fouten  # noqa: E721
+            self.series_to_supervised_variable_lag(
+                dataset[metadata["input_data"]],
+                n_in=metadata["timelag_input"],
+                n_out=metadata["prediction_ahead"],
+                dropnan=True,
+            )
+            numb_estimator_cols = sum(metadata["timelag_input"])
+            metadata["prediction_ahead"]
+
+        else:
+            # !!! I always assume the target col is the first col in the dataframe,
+            # everything after this are the estimators
+            agg_estimators = self.series_to_supervised(
+                dataset.iloc[:, 1:],
+                n_in=int(metadata["timelag_input"]),
+                n_out=metadata["prediction_ahead"],
+                dropnan=True,
+            )
+
+            agg_y = self.series_to_supervised(
+                dataset.iloc[:, 0].to_frame(),
+                n_in=int(metadata["timelag_input"]),
+                n_out=metadata["prediction_ahead"],
+                dropnan=True,
+            )
+
+            # var 1 is always the target (y) - var 2 - n are the input data (estimators)
+            if metadata["timelag_input"] == 0:
+                numb_estimator_cols = len(metadata["input_data"])
+            else:
+                numb_estimator_cols = len(metadata["input_data"]) * int(metadata["timelag_input"])
+            # select_target_col_ind = len(metadata["input_data"])
+
+        estimator = agg_estimators.iloc[:, 0: numb_estimator_cols]
+        if (metadata["timelag_input"] == 0) and (metadata["prediction_ahead"] <= 1):
+            y = agg_y.iloc[:, 0]
+        elif (metadata["timelag_input"] == 0) and (metadata["prediction_ahead"] > 1):
+            y = agg_y.iloc[:, 1:]
+        else:
+            y = agg_y.iloc[:, int(metadata["timelag_input"]):]
 
         return estimator, y
 
@@ -458,10 +552,14 @@ class VITOpred_flow_24hr:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
+        
+        # LEVEL MODEL
+        # -----------
         # from input data to VITO x_train, y_train
-        unpacked_data = pd.concat(input_data.values(), axis=1)
+        unpacked_data_original = pd.concat(input_data.values(), axis=1)
+        # discharge_col = unpacked_data_original.columns[unpacked_data_original.columns.str.contains("DISCHARGE")].values[0]
+        unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1) 
         self.metadata["input_data"] = unpacked_data.columns
-
         # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
 
@@ -488,14 +586,45 @@ class VITOpred_flow_24hr:
         history = model.fit(
             x_train,
             y_train,
-            batch_size=256,
-            epochs=50,
+            batch_size=self.metadata["prediction_model"]["batch_size"],
+            epochs=self.metadata["prediction_model"]["epochs"],
             validation_split=0.1,
             verbose=0,
             callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
         )
 
+        # FLOW MODEL
+        # ----------
+        unpacked_data_flow = unpacked_data_original[["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+                                                "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"]]
+        x_train, y_train = self.dataset_to_input_target_discharge(dataset=unpacked_data_flow,
+                                                                  metadata=self.metadata2)
+
+        # define model
+        model_flow = self.create_model(
+            input_dim=x_train.shape[1],
+            output_dim=self.metadata2["prediction_model"]["output_dim"],
+            hidden_layers=self.metadata2["prediction_model"]["hidden_layers"],
+            neurons=self.metadata2["prediction_model"]["neurons"],
+            regl1=self.metadata2["prediction_model"]["regl1"],
+            regl2=self.metadata2["prediction_model"]["regl2"],
+            activation=self.metadata2["prediction_model"]["activation"],
+        )
+
+        flow_history =  model_flow.fit(
+            x_train,
+            y_train,
+            batch_size=self.metadata2["prediction_model"]["batch_size"],
+            epochs=self.metadata2["prediction_model"]["epochs"],
+            validation_split=0.1,
+            verbose=0,
+            callbacks=[early_stop, NEPOCHLogger(per_epoch=100)],
+        )
+
+        # add models to self
+        # ------------------
         self._model = model
+        self._model_flow = model_flow
 
         return float(history.model.get_metrics_result()["mse"]), None
 
@@ -732,11 +861,22 @@ class VITOpred_flow_24hr:
         -------
 
         """
-        predictdata.columns = [self.target_from_prediction]
-        predictdata_list = []
-        predictdata_list.append(predictdata)
+        # Haskoning requires the prediction to be a continuous timeseries so we made these changes.
+        # It might be possible that we get rid of the nowcast part in case of infrastructure limitations.
 
-        return predictdata_list
+        # Getting all the nowcasts until the newest point
+        nowcast = predictdata.iloc[:-1, 0]
+        nowcast.name = "Mu"
+        # Getting the 24hr forecast
+        forecast = predictdata.iloc[-1, :]
+
+        # This name is actually the last timestamp (as  Timestamp object)
+        forecast_start_index = forecast.name
+        forecast.index = pd.date_range(start=forecast_start_index, periods=len(forecast), freq='H')
+        forecast.name = "Mu"
+        prediction = pd.concat([nowcast, forecast], axis="rows").to_frame()
+
+        return [prediction]
 
     def convert_level2flow(self, predictdata):
         """
@@ -750,12 +890,12 @@ class VITOpred_flow_24hr:
 
         """
         level2flow_model = "level2flow_simple___2024_11_06_T08_12_26"
-        model_path = os.path.join(BASE_DIR, "darrow_vitopoc", "tests", "testing_data", "in",
+        model_path = os.path.join(BASE_DIR, "darrow_future", "tests", "testing_data", "in",
                                   level2flow_model, "kerasmodel.h5")
         model = load_model(model_path)
 
 
-    def predict(self, input_data: InputData, **kwargs) -> tuple[list[pd.DataFrame], object]:
+    def predict(self, input_data: InputData, plot:bool=False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -766,8 +906,11 @@ class VITOpred_flow_24hr:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
+        # LEVEL PREDICTION
+        # -----------------
         # from input data to VITO x_train, y_train
-        unpacked_data = pd.concat(input_data.values(), axis=1)
+        unpacked_data_original = pd.concat(input_data.values(), axis=1)
+        unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1)
         self.metadata["input_data"] = unpacked_data.columns
         x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
 
@@ -786,31 +929,31 @@ class VITOpred_flow_24hr:
         y_predict = self.convert_predictions(data=y_predict)
         y_test = self.convert_predictions(data=y_test)
 
-        # test plots
-        self.scatter_prediction(
-            y_predict=y_predict,
-            ref=y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=False,
-            plot_lag_correction=True,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-        )
-
-        plot_lag_correction = False
-        if self.metadata["prediction_ahead"] > 1:
-            plot_lag_correction = True
-        self.plot_model_performance(
-            y_predict,
-            y_test,
-            filename="temp",
-            metadata=self.metadata,
-            saveplot=self.metadata["save_plot"],
-            plot_lag_correction=plot_lag_correction,
-            predahead=self.metadata["prediction_model"]["output_dim"],
-            targetname=self.metadata["target_type"],
-            label_pred_batch=True,
-        )
+        if plot:
+            # test plots
+            self.scatter_prediction(
+                y_predict=y_predict,
+                ref=y_test,
+                filename="temp",
+                metadata=self.metadata,
+                saveplot=False,
+                plot_lag_correction=True,
+                predahead=self.metadata["prediction_model"]["output_dim"],
+            )
+            plot_lag_correction = False
+            if self.metadata["prediction_ahead"] > 1:
+                plot_lag_correction = True
+            self.plot_model_performance(
+                y_predict,
+                y_test,
+                filename="temp",
+                metadata=self.metadata,
+                saveplot=self.metadata["save_plot"],
+                plot_lag_correction=plot_lag_correction,
+                predahead=self.metadata["prediction_model"]["output_dim"],
+                targetname=self.metadata["target_type"],
+                label_pred_batch=True,
+            )
 
         # prediction metric
         # prediction_mse = prediction_metric(y_predict,y_test)
@@ -833,10 +976,136 @@ class VITOpred_flow_24hr:
         resultplot = pd.concat([predictdata, targetdata], axis=1)
         mean_squared_error(resultplot.iloc[:, 0], resultplot.iloc[:, 1], squared=False)
 
-        # prep results for data dump
-        predictdata = self.timeseries_to_dump(predictdata)
 
-        return predictdata, None
+        # LEVEL 2 FLOW
+        # ------------
+        self.target_from_prediction = "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl" # "DARROW_VITO_PUMP:DISCHARGE"
+        unpacked_data_discharge = unpacked_data_original[["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+                                                "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"]]
+        # x_test, y_test = self.dataset_to_input_target_discharge(dataset=unpacked_data_discharge, metadata=self.metadata2)
+
+        # get prediction data
+        # flatten predictions, get corresponding flow observations
+        # --------------------------------------------------------
+        indices = []
+        values = []
+        y_predict.columns = y_test.columns
+        y_predict.index = y_test.index
+        for index_start, row in y_predict.iterrows():
+            for it_col, col in enumerate(y_predict.columns):
+                indices.append(index_start + timedelta(hours=it_col))
+                values.append(y_predict.loc[index_start].loc[col]) # values.append(y_predict.loc[index_start, col]) #values.append(y_predict.loc[index_start].loc[col])
+        level_prepared = pd.DataFrame(values, index=indices)
+        level_prepared.columns = ["pred_level"]
+        #potential introduction of nans, later dealt with it
+        flow_corresponding = pd.DataFrame(unpacked_data_discharge[self.metadata2["target_data"]].reindex(level_prepared.index))
+
+        dataset_level2flow = pd.concat([level_prepared, flow_corresponding],axis=1)
+        dataset_level2flow_resc, self.rescale_info = self.rescale_data(dataset=dataset_level2flow,
+                                                                        type_scaling=self.metadata2["prediction_model"]["rescaling"])
+
+        # Prediction/ convert to flow
+        # ---------------------------
+        x_test_discharge = dataset_level2flow_resc.iloc[:,1]
+        y_test_discharge = dataset_level2flow_resc.iloc[:,0]
+        # take care of nans in predicted level
+        if x_test_discharge.isna().sum() != 0:
+            x_test_discharge = x_test_discharge.dropna()
+            y_test_discharge= y_test_discharge.loc[y_test_discharge.index.intersection(x_test_discharge.index)]
+
+        model_flow = self._model_flow
+        y_predict_flow = pd.DataFrame(model_flow.predict(x_test_discharge))
+
+        # transform back to original values
+        y_predict_flow = self.convert_predictions(data=y_predict_flow)
+        y_test_flow = self.convert_predictions(data=y_test_discharge)
+        y_predict_flow.index = y_test_flow.index
+
+        if plot:
+            # test plots
+            self.scatter_prediction(
+                y_predict=y_predict_flow,
+                ref=y_test_flow,
+                filename="temp",
+                metadata=self.metadata2,
+                saveplot=False,
+                plot_lag_correction=False,
+                predahead=self.metadata2["prediction_model"]["output_dim"],
+            )
+
+        # go from flat list again to 24 columns (each for one hr pred ahead)
+        # ------------------------------------------------------------------
+        def unflatten(df):
+            transformed_rows = []
+            indices = []
+            df.columns = ["value"]
+            # Loop over the DataFrame with a step of 24
+            for i in range(0, len(df) - 23, 24):
+                # Grab 24 consecutive rows (current row + 23 following rows)
+                row_window = df.iloc[i:i + 24]["value"].values
+                indices.append(df.index[i])
+
+                # Append this window as a new row in the list
+                transformed_rows.append(row_window)
+
+            # Convert the list of transformed rows into a DataFrame
+            result_df = pd.DataFrame(transformed_rows, index=indices)
+
+            # Rename columns to desired format
+            result_df.columns = ['var_t'] + [f'var_t+{j}' for j in range(1, 24)]
+            print(indices)
+            print(len(indices))
+
+            return result_df
+
+        y_test_flow_transformed = unflatten(pd.DataFrame(y_test_flow))
+        y_predict_flow_transformed = unflatten(y_predict_flow)
+
+        self.metadata2["prediction_ahead"] = 24
+        self.metadata2["prediction_model"]["output_dim"] = 24
+        if plot:
+            plot_lag_correction = False
+            if self.metadata2["prediction_ahead"] > 1:
+                plot_lag_correction = True
+            self.plot_model_performance(
+                y_predict_flow_transformed,
+                y_test_flow_transformed,
+                filename="temp",
+                metadata=self.metadata2,
+                saveplot=self.metadata2["save_plot"],
+                plot_lag_correction=plot_lag_correction,
+                predahead=self.metadata2["prediction_model"]["output_dim"],
+                targetname=self.metadata2["target_type"],
+                label_pred_batch=True,
+            )
+
+        # prediction metric
+        # prediction_mse = prediction_metric(y_predict,y_test)
+        plot_lag_correction = False
+        if self.metadata2["prediction_ahead"] > 1:
+            plot_lag_correction = True
+        if plot_lag_correction:
+            if self.metadata2["prediction_model"]["splitdata"] in ["timeseries", "balanced_rainfall"]:
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries(
+                    y_predict_flow_transformed, y_test_flow_transformed, self.metadata["prediction_model"]["output_dim"]
+                )
+            elif self.metadata2["prediction_model"]["splitdata"] == "random":
+                [predictdata, targetdata] = self.flatten_results_with_lag_timeseries_random(
+                    y_predict_flow_transformed, y_test_flow_transformed, self.metadata2["prediction_model"]["output_dim"]
+                )
+
+        else:
+            predictdata = y_predict
+            targetdata = y_test
+        resultplot = pd.concat([predictdata, targetdata], axis=1)
+        mean_squared_error(resultplot.iloc[:, 0], resultplot.iloc[:, 1], squared=False)
+
+        # prep results for data dump
+        predictdata_flow = self.timeseries_to_dump(predictdata)
+
+
+
+        return predictdata_flow, None
 
     def dump(self, foldername: PathLike, filename: str) -> None:
         """
