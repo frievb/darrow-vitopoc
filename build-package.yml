@@ -3,7 +3,6 @@ trigger:
     include:
     - master
     - build/*
-  pr: none
   paths:
     include:
     - darrow_future/_version.py
