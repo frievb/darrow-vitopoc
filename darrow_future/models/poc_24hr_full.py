@@ -392,7 +392,7 @@ class FutureInfluentLevel:
 
         return dataset, rescale_info
 
-    def dataset_to_input_target(self, dataset, metadata):
+    def dataset_to_input_target(self, dataset, metadata, dropnan = True):
         """
         from ModelInterfacev4 to workable x_train and y_train dataframes for a keras ANN model
         Returns
@@ -416,7 +416,7 @@ class FutureInfluentLevel:
                 dataset[self.metadata["input_data"]],
                 n_in=self.metadata["timelag_input"],
                 n_out=self.metadata["prediction_ahead"],
-                dropnan=True,
+                dropnan=dropnan,
             )
             numb_estimator_cols = sum(self.metadata["timelag_input"])
             self.metadata["prediction_ahead"]
@@ -428,14 +428,14 @@ class FutureInfluentLevel:
                 dataset.iloc[:, 1:],
                 n_in=int(self.metadata["timelag_input"]),
                 n_out=self.metadata["prediction_ahead"],
-                dropnan=True,
+                dropnan=dropnan,
             )
 
             agg_y = self.series_to_supervised(
                 dataset.iloc[:, 0].to_frame(),
                 n_in=int(self.metadata["timelag_input"]),
                 n_out=self.metadata["prediction_ahead"],
-                dropnan=True,
+                dropnan=dropnan,
             )
 
             # var 1 is always the target (y) - var 2 - n are the input data (estimators)
@@ -559,6 +559,13 @@ class FutureInfluentLevel:
         unpacked_data_original = pd.concat(input_data.values(), axis=1)
         # discharge_col = unpacked_data_original.columns[unpacked_data_original.columns.str.contains("DISCHARGE")].values[0]
         unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1) 
+        ## precipitation data to one column and give it correct name
+        unpacked_data = unpacked_data[[
+            'DARROW_VITO_PUMP:DWFLEVEL', 'DARROW_VITO_PUMP:PRECIPITATION0',
+            'WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl',
+            'WDD_DARROW_TILBURG_AT2:DARROW_AERATION_T_TEMP_onl'
+        ]]
+        unpacked_data = unpacked_data.rename(columns = {'DARROW_VITO_PUMP:PRECIPITATION0': "WDD_DARROW_TILBURG:DARROW_TENANT_PRECIPITATION_PREDICTION"})
         self.metadata["input_data"] = unpacked_data.columns
         # x_train y_train, since data fed to this was already preselected to be only training data
         x_train, y_train = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata)
@@ -894,8 +901,178 @@ class FutureInfluentLevel:
                                   level2flow_model, "kerasmodel.h5")
         model = load_model(model_path)
 
+    def resample(self, df, rule="H"):
+        """
+        resample the dataframe to a certain frequency
 
+        :param df:
+        :param rule:
+        :return:
+        """
+        df_resampled = df.resample(rule).mean()
+        return df_resampled
+    
+    def get_dwf_level(self, waterline_daily_merge):
+        """
+
+        :return:
+        """
+        BASE_DIR = Path(__file__).parent.parent.parent
+
+        abs_file_path = BASE_DIR / "tests/testing_data/in/dwf_full_timerange_level_tz_cor.csv"
+        dwf = pd.read_csv(abs_file_path)
+
+        # get week and day averages
+        dwf["datetime"] = pd.to_datetime(dwf["ds"])
+        dwf['hour'] = dwf['datetime'].dt.hour
+        dwf['day_of_week'] = dwf['datetime'].dt.dayofweek
+        averages = dwf.groupby(['hour', 'day_of_week'])['additive_terms'].mean().reset_index()
+
+        # link DWF for specific week - day combinations
+        waterline_daily_merge['day_of_week'] = waterline_daily_merge.index.dayofweek
+        waterline_daily_merge['hour'] = waterline_daily_merge.index.hour
+        waterline_daily_merge2 = pd.merge(waterline_daily_merge, averages, on=['hour', 'day_of_week'], how='left')
+        waterline_daily_merge2.rename(columns={'additive_terms':"dwf_level"},inplace=True)
+        waterline_daily_merge2 = waterline_daily_merge2[["dwf_level"]]
+        waterline_daily_merge2.index = waterline_daily_merge.index
+
+        return waterline_daily_merge2
+
+    
     def predict(self, input_data: InputData, plot:bool=False, **kwargs) -> tuple[list[pd.DataFrame], object]:
+        """Run a prediction with a trained model.
+
+        Args:
+            input_data (InputData): Prediction data.
+
+        Returns:
+            list[pd.DataFrame]: List of dataframes with predictions
+            object: Any other object that can be used for testing. This object will be ignored
+                by the infrastructure
+        """
+        # LEVEL PREDICTION
+        # -----------------
+        for key, value in input_data.items():
+            input_data[key] = self.resample(value, rule="H")
+        # from input data to VITO x_train, y_train
+        unpacked_data = pd.concat(input_data.values(), axis=1)
+        # unpacked_data = unpacked_data_original.drop(["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"], axis=1)
+
+        ## add dwflevel 
+        dwf_level = self.get_dwf_level(unpacked_data.copy())
+        unpacked_data["DARROW_VITO_PUMP:DWFLEVEL"] = dwf_level
+        
+        self.metadata["input_data"] = unpacked_data.columns
+
+        x_test, y_test = self.dataset_to_input_target(dataset=unpacked_data, metadata=self.metadata, dropnan = True)
+        indices_predicted = x_test.index
+
+        # LSTM reshaping
+        x_test = self.lstm_reshaping(data=[x_test],
+                                      features=len(self.metadata["input_data"]))
+
+        input_dim2 = (x_test.shape[1], x_test.shape[2])
+
+        # predict
+        model = self._model
+        y_predict = pd.DataFrame(model.predict(x_test))
+
+        # transform back to original values
+        y_predict = self.convert_predictions(data=y_predict)
+        # y_test = self.convert_predictions(data=y_test)
+
+        # LEVEL 2 FLOW
+        # ------------
+        self.target_from_prediction = "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl" # "DARROW_VITO_PUMP:DISCHARGE"
+
+        ##?? ensure correct data in right place below
+        unpacked_data_discharge = unpacked_data[[#"WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+                                                "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"]]
+        unpacked_data_discharge["WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl"] = 0 # this data later expected, but in the end nothing done with this
+        unpacked_data_discharge = unpacked_data_discharge[[
+            "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
+            "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl"
+        ]]
+        x_test, y_test = self.dataset_to_input_target_discharge(dataset=unpacked_data_discharge, metadata=self.metadata2)
+        y_test = pd.DataFrame(y_test)
+        x_test = x_test[x_test.index.isin(indices_predicted)]
+        # get prediction data
+        # flatten predictions, get corresponding flow observations
+        # --------------------------------------------------------
+        indices = []
+        values = []
+        # y_predict.columns = y_test.columns #y_predict is the result of previous model
+        y_predict.index = indices_predicted
+        for index_start, row in y_predict.iterrows():
+            for it_col, col in enumerate(y_predict.columns):
+                indices.append(index_start + timedelta(hours=it_col))
+                # print(y_predict.loc[index_start].loc[col])
+                values.append(y_predict.loc[index_start].loc[col]) # values.append(y_predict.loc[index_start, col]) #values.append(y_predict.loc[index_start].loc[col])
+        level_prepared = pd.DataFrame(values, index=indices)
+        level_prepared.columns = ["pred_level"]
+        #potential introduction of nans, later dealt with it
+        flow_corresponding = pd.DataFrame(unpacked_data_discharge[self.metadata2["target_data"]].reindex(level_prepared.index))
+
+        dataset_level2flow = pd.concat([level_prepared, flow_corresponding],axis=1)
+        dataset_level2flow_resc, self.rescale_info = self.rescale_data(dataset=dataset_level2flow,
+                                                                        type_scaling=self.metadata2["prediction_model"]["rescaling"])
+
+        # Prediction/ convert to flow
+        # ---------------------------
+        x_test_discharge = dataset_level2flow_resc.iloc[:,0]
+        y_test_discharge = dataset_level2flow_resc.iloc[:,1]
+        # take care of nans in predicted level
+        if x_test_discharge.isna().sum() != 0:
+            x_test_discharge = x_test_discharge.dropna()
+            y_test_discharge= y_test_discharge.loc[y_test_discharge.index.intersection(x_test_discharge.index)]
+
+        model_flow = self._model_flow
+        y_predict_flow = pd.DataFrame(model_flow.predict(x_test_discharge))
+
+        # transform back to original values
+        y_predict_flow = self.convert_predictions(data=y_predict_flow)
+        # y_test_flow = self.convert_predictions(data=y_test_discharge)
+        y_predict_flow.index = x_test_discharge.index
+
+        # go from flat list again to 24 columns (each for one hr pred ahead)
+        # ------------------------------------------------------------------
+        def unflatten(df):
+            transformed_rows = []
+            indices = []
+            df.columns = ["value"]
+            # Loop over the DataFrame with a step of 24
+            for i in range(0, len(df) - 23, 24):
+                # Grab 24 consecutive rows (current row + 23 following rows)
+                row_window = df.iloc[i:i + 24]["value"].values
+                indices.append(df.index[i])
+
+                # Append this window as a new row in the list
+                transformed_rows.append(row_window)
+
+            # Convert the list of transformed rows into a DataFrame
+            result_df = pd.DataFrame(transformed_rows, index=indices)
+
+            # Rename columns to desired format
+            result_df.columns = ['var_t'] + [f'var_t+{j}' for j in range(1, 24)]
+            print(indices)
+            print(len(indices))
+
+            return result_df
+
+        y_predict_flow_transformed = unflatten(y_predict_flow)
+
+        self.metadata2["prediction_ahead"] = 24
+        self.metadata2["prediction_model"]["output_dim"] = 2
+
+        predictdata = y_predict
+
+
+        # prep results for data dump
+        predictdata_flow = self.timeseries_to_dump(predictdata)
+
+        return predictdata_flow, None
+    
+    def check_prediction(self, input_data: InputData, plot:bool=False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
         Args:
@@ -1102,8 +1279,6 @@ class FutureInfluentLevel:
 
         # prep results for data dump
         predictdata_flow = self.timeseries_to_dump(predictdata)
-
-
 
         return predictdata_flow, None
 

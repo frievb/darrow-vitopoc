@@ -1,2 +1,3 @@
 test.parquet
 training.parquet
+*.csv

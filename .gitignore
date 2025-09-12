@@ -169,6 +169,7 @@ notebooks
 
 .idea
 !inflow_input_pre_dwf.csv
+!dwf_full_timerange_level_tz_cor.csv
 
 tests/testing_data/interim/models/*.parquet
 tests/testing_data/out/predictions/*.parquet
