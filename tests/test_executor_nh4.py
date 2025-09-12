@@ -28,7 +28,7 @@ class TestModelWithLocalExecutor(unittest.TestCase):
         config = LocalConfig(
             model=FutureNH4,
             train_data_path=BASE_DIR / "tests/testing_data/in/train_block2_NH4.parquet",
-            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_block2_NH4.parquet",
+            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_concentration_nh4.parquet",
             model_path=BASE_DIR / "tests/testing_data/interim/models",
             model_name="poc_model_vito_nh4",
             predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",

@@ -5,7 +5,7 @@ import pandas as pd
 data_concentration = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_concentration_prediction.parquet")
 data_flow = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_inflow_prediction.parquet")[["TIME", "ID", "TYPE", "VALUE"]]
 data_ph = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_ph.parquet")
-data_combined = pd.concat([data_concentration, data_flow, data_ph], ignore_index=True)
+data_combined = pd.concat([data_concentration, data_flow, data_ph], ignore_index=True).drop_duplicates(subset=["TIME", "ID", "TYPE"])
 
 
 tags_inflow= [       
@@ -92,7 +92,7 @@ def select_and_fill(data, tags):
                 # If tag does not cover full range, fill missing start/end
                 freq = tag_rows["TIME"].sort_values().diff().min() or pd.Timedelta("1H")
                 # Fill missing start
-                if tag_min > min_time:
+                if tag_min.ceil('h') > min_time.round('h'):
                     all_times = pd.date_range(start=min_time, end=tag_min, freq=freq)[:-1]
                     if not all_times.empty:
                         first_row = tag_rows.iloc[0]
@@ -101,7 +101,7 @@ def select_and_fill(data, tags):
                         new_rows["TIME"] = all_times
                         selected = pd.concat([selected, new_rows], ignore_index=True)
                 # Fill missing end
-                if tag_max < max_time:
+                if tag_max.floor('h') < max_time.round('h'):
                     all_times = pd.date_range(start=tag_max, end=max_time, freq=freq)[1:]
                     if not all_times.empty:
                         last_row = tag_rows.iloc[-1]
@@ -120,15 +120,28 @@ def select_and_fill(data, tags):
 tag_lists = {
     "inflow": tags_inflow,
     "concentration_ph": tags_concentration_ph,
-    "concentration_nh4": tags_concentration_nh4,
-    "concentration_cod_go": tags_concentration_cod_go,
-    "concentration_tss": tags_concentration_tss,
-    "concentration_Ntot": tags_concentration_Ntot,
-    "concentration_no3": tags_concentration_no3,
-    "concentration_Ptot": tags_concentration_Ptot,
-    "concentration_bod": tags_concentration_bod,
+    "concentration_nh4": tags_concentration_nh4,#
+    # "concentration_cod_go": tags_concentration_cod_go,#
+    # "concentration_tss": tags_concentration_tss,#
+    # "concentration_Ntot": tags_concentration_Ntot,#
+    # "concentration_no3": tags_concentration_no3,#
+    # "concentration_Ptot": tags_concentration_Ptot,#
+    # "concentration_bod": tags_concentration_bod,#
 }
 
+equal_list = ["concentration_nh4", "concentration_cod_go", "concentration_tss", "concentration_Ntot", "concentration_no3", "concentration_Ptot", "concentration_bod"]
+
 for name, tags in tag_lists.items():
-    data_selected = select_and_fill(data_combined, tags)
-    data_selected.to_parquet(f"tests/testing_data/test_{name}.parquet")
+    if name == "inflow" or name == "concentration_ph":
+        data_selected = select_and_fill(data_combined, tags)
+        data_selected.to_parquet(f"tests/testing_data/in/test_{name}.parquet")
+
+    if name == "concentration_nh4":
+        data_selected = select_and_fill(data_combined, tags)
+        for name in equal_list:
+            data_selected.to_parquet(f"tests/testing_data/in/test_{name}.parquet")
+
+
+
+### read some files
+data = pd.read_parquet(r"tests\testing_data\in\train_block2_codp_combined.parquet")

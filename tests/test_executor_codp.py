@@ -38,7 +38,7 @@ class TestModelWithLocalExecutor(unittest.TestCase):
         config = LocalConfig(
             model=FutureCODP,
             train_data_path=BASE_DIR / "tests/testing_data/in/train_block2_codp_combined.parquet",
-            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_block2_codp_combined.parquet",
+            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_concentration_cod_go.parquet",
             model_path=BASE_DIR / "tests/testing_data/interim/models",
             model_name="poc_model_vito_codp",
             predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",
