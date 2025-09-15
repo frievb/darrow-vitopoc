@@ -20,8 +20,18 @@ class TestModelWithLocalExecutor(unittest.TestCase):
 
         def create_models(self) -> dict[str, ModelInterfaceV4]:
             models = {}
+            SIM_dict = {
+                ':DARROW_INFLUENT_PH_PREDICTION': "b2_ph", 
+                ':DARROW_INFLUENT_BOD_CONC_PREDICTION': "b2_bod_2", 
+                ':DARROW_INFLUENT_COD_CONC_PREDICTION': "b2_cod_go", 
+                ':DARROW_INFLUENT_PTOT_CONC_PREDICTION':"b2_total_p" , 
+                ':DARROW_INFLUENT_NTOT_CONC_PREDICTION': 'b2_total_n', 
+                ':DARROW_INFLUENT_TSS_CONC_PREDICTION': "b2_tss_b", 
+                ':DARROW_INFLUENT_NO3_CONC_PREDICTION': "b2_no3"
+
+            }
             for target in self.targets:
-                model = FutureOther(target)
+                model = FutureOther(target, SIM_dict[target])
                 model.metadata['prediction_model']["epochs"] = 1
                 models[target] = model
             return models
@@ -30,8 +40,8 @@ class TestModelWithLocalExecutor(unittest.TestCase):
 
         config = LocalConfig(
             model=FutureOtherMetaModel,
-            train_data_path=BASE_DIR / "tests/testing_data/in/train_block2_pH meting _VW 1.parquet",
-            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_block2_pH meting _VW 1.parquet",
+            train_data_path=BASE_DIR / "tests/testing_data/in/train_block2_combined_others.parquet",
+            prediction_data_path=BASE_DIR / "tests/testing_data/in/test_other_conc.parquet",
             model_path=BASE_DIR / "tests/testing_data/interim/models",
             model_name="poc_model_vito_ph",
             predictions_path=BASE_DIR / "tests/testing_data/out/predictions/predictions.parquet",

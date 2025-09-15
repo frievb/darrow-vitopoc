@@ -1,5 +1,13 @@
 # Changelog
 
+## Version 0.0.9
+- proper testing data added
+- sin and cos time series based on day of week and week of year constructed in prediction method
+- resampling to hourly data added for prediction method
+- fix some naming issues in prediction method - minor change needed in training to avoid issue in prediction
+- plotting in predict method discarded, still possible in new method check_predictions
+- future_other_metamodel: ensured correct training data used for each individual method 
+
 ## Version 0.0.8
 
 - Renamed all the darrow-vitopoc mentions. 

@@ -119,7 +119,18 @@ class FutureOtherMetaModel:
         return {PredictionType.ML: (True, None)}
 
     def create_models(self) -> dict[str, ModelInterfaceV4]:
-        return {target: FutureOther(target) for target in self.targets}
+        # Define SIM depending on the target
+        SIM_dict = {
+            ':DARROW_INFLUENT_PH_PREDICTION': "b2_ph", 
+            ':DARROW_INFLUENT_BOD_CONC_PREDICTION': "b2_bod_2", 
+            ':DARROW_INFLUENT_COD_CONC_PREDICTION': "b2_cod_go", 
+            ':DARROW_INFLUENT_PTOT_CONC_PREDICTION':"b2_total_p" , 
+            ':DARROW_INFLUENT_NTOT_CONC_PREDICTION': 'b2_total_n', 
+            ':DARROW_INFLUENT_TSS_CONC_PREDICTION': "b2_tss_b", 
+            ':DARROW_INFLUENT_NO3_CONC_PREDICTION': "b2_no3"
+
+        }
+        return {target: FutureOther(target, SIM_dict[target]) for target in self.targets}
 
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
         self.models = self.create_models()

@@ -36,4 +36,9 @@ MAPPING = {
     "DARROW_VITO_PUMP:DISCHARGE": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_FLOW_onl",
     "DARROW_VITO_PUMP:LEVEL": "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_LEVL_onl",
     "DARROW_VITO_PUMP:TEMPERATURE": "WDD_DARROW_TILBURG_AT2:DARROW_AERATION_T_TEMP_onl",
+    "BODeq": "DARROW_VITO_PUMP:BODeq", # training data available in tests/testing_data (from temporary sensor)
+    "TSS": "DARROW_VITO_PUMP:TSS", # training data available
+    "Ptotal": "DARROW_VITO_PUMP:Ptotal", # training data available
+    "Ntotal": "DARROW_VITO_PUMP:Ntotal", # training data
+    "NO3eq": "DARROW_VITO_PUMP:NO3eq", # training data available
 }

@@ -1,7 +1,72 @@
 ### file creating test and train datasets from available data
 import pandas as pd
+import glob
+import os
 
-## import data from parquet file
+
+##--------------------------------
+## input data future other models
+# Read input CSV files and convert them to the same format as darrow_ph.parquet
+
+
+input_files = glob.glob("tests/testing_data/in/create_predictdata/input_*.csv")
+
+all_dfs = []
+
+for file in input_files:
+    # Read CSV
+    df = pd.read_csv(file)
+    # Use "Unnamed: 0" as TIME column
+    df["TIME"] = pd.to_datetime(df["Unnamed: 0"])
+    df = df.drop(columns=["Unnamed: 0"])
+
+    # Check for ID column (case-insensitive)
+    id_col = None
+    if "ID" in df.columns:
+        id_col = "ID"
+    elif any(col.lower() == "id" for col in df.columns):
+        id_col = [col for col in df.columns if col.lower() == "id"][0]
+
+    if id_col:
+        value_vars = [col for col in df.columns if col not in ["TIME", id_col]]
+        df_long = df.melt(id_vars=["TIME", id_col], value_vars=value_vars,
+                          var_name="TYPE", value_name="VALUE")
+        df_long = df_long.rename(columns={id_col: "ID"})
+    else:
+        value_vars = [col for col in df.columns if col != "TIME"]
+        df_long = df.melt(id_vars=["TIME"], value_vars=value_vars,
+                          var_name="TYPE", value_name="VALUE")
+        df_long["ID"] = "DARROW_VITO_PUMP"
+
+    # Reorder columns to match: TIME, ID, TYPE, VALUE
+    df_long = df_long[["TIME", "ID", "TYPE", "VALUE"]]
+    # Save as parquet in the same folder, matching the naming style
+    # Construct output filename to match "train_block2_*"
+    base_name = os.path.basename(file).replace("input_", "train_block2_").replace(".csv", ".parquet")
+    out_name = os.path.join("tests", "testing_data", "in", base_name)
+    df_long.to_parquet(out_name, index=False)
+
+    all_dfs.append(df_long)
+
+# Also add train_block2_pH meting_VW 1.parquet to the combined file
+ph_file = os.path.join("tests", "testing_data", "in", "train_block2_pH meting _VW 1.parquet")
+if os.path.exists(ph_file):
+    df_ph = pd.read_parquet(ph_file)
+    all_dfs.append(df_ph)
+# Also add codeq data
+cod_file = os.path.join("tests", "testing_data", "in", "train_block2_CODeq.parquet")
+if os.path.exists(cod_file):
+    df_cod = pd.read_parquet(cod_file)
+    all_dfs.append(df_cod)
+
+# Concatenate all dataframes (duplicates will exist)
+if all_dfs:
+    df_all = pd.concat(all_dfs, ignore_index=True)
+    df_all = df_all.drop_duplicates(subset = ["TIME", "ID", "TYPE"])
+    df_all.to_parquet(os.path.join("tests", "testing_data", "in", "train_block2_combined_others.parquet"), index=False)
+
+
+
 data_concentration = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_concentration_prediction.parquet")
 data_flow = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_inflow_prediction.parquet")[["TIME", "ID", "TYPE", "VALUE"]]
 data_ph = pd.read_parquet(r"tests\testing_data\in\create_predictdata\darrow_ph.parquet")
@@ -48,6 +113,11 @@ tags_concentration_Ptot = [
 tags_concentration_bod = [
     "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl",
     "WDD_DARROW_TILBURG:DARROW_TENANT_PRECIPITATION_PREDICTION",
+]
+tags_concentration_ph_et_al = [
+    "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl",
+    "WDD_DARROW_TILBURG:DARROW_TENANT_PRECIPITATION_PREDICTION",
+    "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_PH_onl",
 ]
 
 # Add a column "ID_TYPE" for easier filtering
@@ -120,7 +190,8 @@ def select_and_fill(data, tags):
 tag_lists = {
     "inflow": tags_inflow,
     "concentration_ph": tags_concentration_ph,
-    "concentration_nh4": tags_concentration_nh4,#
+    "concentration_nh4": tags_concentration_nh4,
+    "other_conc": tags_concentration_ph_et_al#
     # "concentration_cod_go": tags_concentration_cod_go,#
     # "concentration_tss": tags_concentration_tss,#
     # "concentration_Ntot": tags_concentration_Ntot,#
@@ -132,7 +203,7 @@ tag_lists = {
 equal_list = ["concentration_nh4", "concentration_cod_go", "concentration_tss", "concentration_Ntot", "concentration_no3", "concentration_Ptot", "concentration_bod"]
 
 for name, tags in tag_lists.items():
-    if name == "inflow" or name == "concentration_ph":
+    if name == "inflow" or name == "concentration_ph" or name == "other_conc":
         data_selected = select_and_fill(data_combined, tags)
         data_selected.to_parquet(f"tests/testing_data/in/test_{name}.parquet")
 

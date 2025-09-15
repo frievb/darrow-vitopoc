@@ -38,7 +38,7 @@ import tensorflow as tf
 from ..simulation import predictions
 from ..translations import MAPPING
 
-SIM = "b2_ph"
+# SIM = "b2_ph"
 
 
 class NEPOCHLogger(keras.callbacks.Callback):
@@ -76,9 +76,10 @@ class FutureOther:
     # This is only needed when get_target_template returns UnitTagTemplate
     target: UnitTag | None = None
 
-    def __init__(self, target: UnitTag):
+    def __init__(self, target: UnitTag, SIM: str):
         self.target = target
-        self.load_metadata(SIM)
+        self.SIM = SIM
+        self.load_metadata(self.SIM)
 
     @staticmethod
     def get_target_template() -> UnitTagTemplate | UnitTag:
@@ -619,7 +620,20 @@ class FutureOther:
             # i need to reuse scale from train set, so that raw data is treated the same way as in train
             elif mode == "predict":
                 scaler_inputs = self._rescale_info[self.metadata["single_timestep"]]
+                # Align dataset columns with scaler's expected features
+                expected_cols = scaler_inputs.feature_names_in_
+                # Add missing columns as zeros (or np.nan, or another fill value as appropriate)
+                for col in expected_cols:
+                    if col not in dataset.columns:
+                        dataset[col] = 0  # or np.nan, or another default value
+                # Ensure correct column order
+                dataset = dataset[expected_cols]
                 rescaled_data = scaler_inputs.transform(dataset)
+                # Convert back to DataFrame to preserve structure
+                rescaled_df = pd.DataFrame(rescaled_data, columns=expected_cols, index=dataset.index)
+                # Replace only the scaled columns in the original dataset
+                dataset.loc[:, expected_cols] = rescaled_df
+                # NOTE: dataset contains now also target column, which contains dummy values. This is because code further on expects this. However, nothing is used of this in the end.
             rescale_info = scaler_inputs
             dataset.loc[:, :] = rescaled_data
 
@@ -713,8 +727,38 @@ class FutureOther:
         else:
             # Return the dataset unmodified if 'trim_dataset' is not present or None
             return dataset
+        
+    def get_time_dayweek(self, df, cols):
+        """
+        datetime must be included in the df's index
 
-    def input_preprocessing(self,metadata, dataset, mode="train"):
+        :return:
+        """
+        df_changed = df.copy()
+        max_time_of_day = 24  # Maximum value will be reached every day
+        max_day_of_week = 7  # Maximum value will be reached every week
+        df_changed['time_of_day'] = df.index.hour
+        df_changed['day_of_week'] = df.index.dayofweek
+
+        # Calculate sine-like functions for each time component
+        for col in cols:
+            if col == "pred_time_of_day_sin":
+                df_changed['pred_time_of_day_sin'] = np.sin((2 * np.pi * df_changed['time_of_day']) / max_time_of_day)
+
+            elif col == "pred_day_of_week_sin":
+                df_changed['pred_day_of_week_sin'] = np.sin((2 * np.pi * df_changed['day_of_week']) / max_day_of_week)
+
+            elif col == "pred_time_of_day_cos":
+                df_changed['pred_time_of_day_cos'] = np.cos((2 * np.pi * df_changed['time_of_day']) / max_time_of_day)
+
+            elif col == "pred_day_of_week_cos":
+                df_changed['pred_day_of_week_cos'] = np.cos((2 * np.pi * df_changed['day_of_week']) / max_day_of_week)
+
+        # clean up
+        df_changed = df_changed[cols]
+        return df_changed
+    
+    def input_preprocessing_test(self,metadata, dataset, mode="predict"):
         """
         helper function - deal with raw input data and prep it for ANN
 
@@ -737,7 +781,7 @@ class FutureOther:
         inputparams = metadata["input_data"]
 
         if metadata[
-            "target_data"] == "DARROW_VITO_PUMP:pH meting _VW 1":  # todo super hacky, data processing doesnt handle both direct strat + a param that occurs as input and as target
+            "target_data"] == "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_PH_onl":  # todo super hacky, data processing doesnt handle both direct strat + a param that occurs as input and as target
             list_to_select = []
         else:
             list_to_select = [target]
@@ -745,7 +789,7 @@ class FutureOther:
         # add input features to list
         list_to_select.extend(inputparams)
         n_features = len(list_to_select)
-        dataset = dataset[list_to_select]
+        # dataset = dataset[list_to_select]
 
         # metadata updates
         resolution = pd.to_timedelta(metadata["resolution"])
@@ -753,59 +797,142 @@ class FutureOther:
         metadata["resolution_correctionfact"] = resolution / one_hour
         metadata["resolution_in_minutes"] = int(metadata["resolution"].split("T")[0])
 
-        # clip all data to target data (aka the first col)
-        dataset = self.clip_to_target(dataset)
-        dataset_ori = dataset.copy()  # used just to save to disk
+        # # clip all data to target data (aka the first col)
+        # dataset = self.clip_to_target(dataset)
+        # dataset_ori = dataset.copy()  # used just to save to disk
 
         # if there is missing data with the estimators, also remove these rows for all y and estimators
         # be mindfull that this will create samples (1-24hr) that "jump time"
         dataset = self.clip_to_estimators(dataset)
 
-        if metadata["remove_input"] is not None:
-            dataset, metadata = self.remove_input(dataset=dataset, metadata=metadata)
+        # if metadata["remove_input"] is not None:
+        #     dataset, metadata = self.remove_input(dataset=dataset, metadata=metadata)
 
+        ## add sin and cos time series
+        # select inputparams that contain 'cos' or 'sin'
+        time_features = [col for col in inputparams if 'cos' in col or 'sin' in col]
+        if time_features:
+            time_features_df = self.get_time_dayweek(dataset, time_features)
+            # Add these columns to the dataset in one go
+            dataset[time_features_df.columns] = time_features_df
 
         # --------------------
         # 3 - rescale data
         # --------------------
         dataset, rescale_info = self.rescale_data(dataset=dataset,
-                                             type_scaling=metadata["prediction_model"]["rescaling"],
-                                             metadata=metadata,
-                                              mode=mode)
+                                            type_scaling=metadata["prediction_model"]["rescaling"],
+                                            metadata=metadata,
+                                            mode=mode)
 
 
 
         # --------------------------------------------
         # 4 - get inputs and target (estimator and y)
         # --------------------------------------------
-        estimator, y = self.datset_to_input_target(dataset=dataset, metadata=metadata)
+        estimator, y = self.datset_to_input_target(dataset=dataset, metadata=metadata) #TODO check y; # y = rescaled zeros, not needed that it is created here, so not ideal, but easiest solution for now
 
-        # --------------------------------------------------
-        # 5 - subset selection (RWA, DWF, omit bad data,...)
-        # --------------------------------------------------
-        # not needed for RHDHV onboarding, but available in VITO code
+    
+        return estimator, dataset, rescale_info, metadata
 
-        # --------------------
-        # 6 - train test set
-        # --------------------
-        # not needed for RHDHV onboarding, this is done apriori (cf train.parquet and test.parquet
+    def input_preprocessing(self,metadata, dataset, mode="train"):
+        """
+        helper function - deal with raw input data and prep it for ANN
+
+        :return:
+        """
+        if mode == "train" or mode == "check":
+            # -------------------------
+            # 1 - trim the dataframe
+            # -------------------------
+            # trim the dataframe "dataset" according to selected time-ranges in metadata["trim_dataset"]
+            # check if "trim_dataset" is a provided key in the metadata dictionary. If its not a key, or the key is
+            # defined as none, don't trim the dataset. If there is a list, trim the dataframe based on the first and second element
+            #: the start and end datetime respectively.
+            dataset = self.trim_dataset(dataset=dataset,
+                                        metadata=metadata)
+
+            # ---------------------------
+            # 2 - Various "minor" things
+            # ---------------------------
+            target = metadata["target_data"]
+            inputparams = metadata["input_data"]
+
+            if metadata[
+                "target_data"] == "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_PH_onl":  # todo super hacky, data processing doesnt handle both direct strat + a param that occurs as input and as target
+                list_to_select = []
+            else:
+                list_to_select = [target]
+
+            # add input features to list
+            list_to_select.extend(inputparams)
+            n_features = len(list_to_select)
+            dataset = dataset[list_to_select]
+
+            # metadata updates
+            resolution = pd.to_timedelta(metadata["resolution"])
+            one_hour = pd.to_timedelta('1H')
+            metadata["resolution_correctionfact"] = resolution / one_hour
+            metadata["resolution_in_minutes"] = int(metadata["resolution"].split("T")[0])
+
+            # clip all data to target data (aka the first col)
+            dataset = self.clip_to_target(dataset)
+            dataset_ori = dataset.copy()  # used just to save to disk
+
+            # if there is missing data with the estimators, also remove these rows for all y and estimators
+            # be mindfull that this will create samples (1-24hr) that "jump time"
+            dataset = self.clip_to_estimators(dataset)
+
+            if metadata["remove_input"] is not None:
+                dataset, metadata = self.remove_input(dataset=dataset, metadata=metadata)
 
 
-        if metadata["create_val_set"]:
-            x_train, x_val, y_train, y_val = self.train_to_val(x_train=estimator,
-                                                          y_train=y,
-                                                          percentage_val=metadata["percentage_val"])
-        else:
-            x_val = None
-            y_val = None
+            # --------------------
+            # 3 - rescale data
+            # --------------------
+            dataset, rescale_info = self.rescale_data(dataset=dataset,
+                                                type_scaling=metadata["prediction_model"]["rescaling"],
+                                                metadata=metadata,
+                                                mode=mode)
 
-        # --------------------
-        # 7 - RNN/LSTM Things
-        # --------------------
-        # not needed for RHDHV onboarding, but available in VITO code
-        input_dim2 = None
 
-        return x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori
+
+            # --------------------------------------------
+            # 4 - get inputs and target (estimator and y)
+            # --------------------------------------------
+            estimator, y = self.datset_to_input_target(dataset=dataset, metadata=metadata)
+
+            # --------------------------------------------------
+            # 5 - subset selection (RWA, DWF, omit bad data,...)
+            # --------------------------------------------------
+            # not needed for RHDHV onboarding, but available in VITO code
+
+            # --------------------
+            # 6 - train test set
+            # --------------------
+            # not needed for RHDHV onboarding, this is done apriori (cf train.parquet and test.parquet
+
+
+            if metadata["create_val_set"]:
+                x_train, x_val, y_train, y_val = self.train_to_val(x_train=estimator,
+                                                            y_train=y,
+                                                            percentage_val=metadata["percentage_val"])
+            else:
+                x_val = None
+                y_val = None
+
+            # --------------------
+            # 7 - RNN/LSTM Things
+            # --------------------
+            # not needed for RHDHV onboarding, but available in VITO code
+            input_dim2 = None
+
+            return x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori
+        
+        elif mode == "predict":
+            estimator, dataset, rescale_info, metadata = self.input_preprocessing_test(metadata, dataset)
+            return estimator, dataset, rescale_info, metadata
+
+
 
     def train(self, input_data: InputData, **kwargs) -> tuple[float, object]:
         """Train a model.
@@ -818,13 +945,30 @@ class FutureOther:
             object: Any other object that can be used for testing. This object will be ignored
                 by the infrastructure
         """
+        #select correct training data depending on defined target and input data in metadata
+        input_data_selected = {
+            k: v for k, v in input_data.items()
+            if k.replace("DARROW_VITO_PUMP:", "") in [self.metadata["target_data"]] + self.metadata["input_data"]
+        }
         # unpack the data
-        dataset = pd.concat(input_data.values(), axis=1)
+        dataset = pd.concat(input_data_selected.values(), axis=1)
+        dataset = dataset.drop(columns = ["INSERTION_TIMESTAMP"])
         MODE = "train"
 
         # rename variables to RHDHV
         self.metadata["target_data"] = MAPPING[self.metadata["target_data"]]
         self.metadata["input_data"] = [MAPPING[x] for x in self.metadata["input_data"]]
+
+        dataset = dataset.rename(columns = { #suboptimal solution, but cannot be added to translations (doesn't work)
+            'DARROW_VITO_PUMP:Geleidsbaarheidmeting_Manifold 1': "WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_COND_onl",
+            'DARROW_VITO_PUMP:pred_day_of_week_cos':"pred_day_of_week_cos",
+            'DARROW_VITO_PUMP:pred_day_of_week_sin':"pred_day_of_week_sin",
+            'DARROW_VITO_PUMP:pred_time_of_day_cos':"pred_time_of_day_cos",
+            'DARROW_VITO_PUMP:pred_time_of_day_sin':"pred_time_of_day_sin",
+            'DARROW_VITO_PUMP:predict_rwzi_precip':"WDD_DARROW_TILBURG:DARROW_TENANT_PRECIPITATION_PREDICTION",
+            "DARROW_VITO_PUMP:predict_precip_rhdhv_nowcast": "WDD_DARROW_TILBURG:DARROW_TENANT_PRECIPITATION_PREDICTION",
+            "DARROW_VITO_PUMP:pH meting _VW 1": 'WDD_DARROW_TILBURG_INFLUENT:DARROW_INFLUENT_LIQ_PH_onl'
+        })
 
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
@@ -1223,8 +1367,7 @@ class FutureOther:
             X = data
 
         return X
-
-    def predict_and_transform(self, model, x_test, y_test, metadata, rescale_info, dataset):
+    def compare_true_predicted_y(self, model, x_test, y_test, metadata, rescale_info, dataset):
         """
         wrapper for prediction and transformation to final results an evaluation criteria
 
@@ -1274,6 +1417,32 @@ class FutureOther:
 
         return y_predict, y_test, rmsecalc
 
+    def predict_and_transform(self, model, x_test, metadata, rescale_info, direct_t):
+        """
+        wrapper for prediction and transformation to final results an evaluation criteria
+
+        :return:
+        """
+        y_predict = pd.DataFrame(model.predict(x_test), index=x_test.index, columns = [direct_t])
+
+        # transform back to original values
+        y_predict = self.convert_predictions(data=y_predict,
+                                        metadata=metadata,
+                                        scalerinfo=rescale_info)
+
+        return y_predict
+    
+    def resample(self, df, rule="H"):
+        """
+        resample the dataframe to a certain frequency
+
+        :param df:
+        :param rule:
+        :return:
+        """
+        df_resampled = df.resample(rule).mean()
+        return df_resampled
+
     def predict(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
         """Run a prediction with a trained model.
 
@@ -1286,7 +1455,67 @@ class FutureOther:
                 by the infrastructure
         """
         MODE = "predict"
-        dataset = pd.concat(input_data.values(), axis=1)
+        ## select input data needed for this specific model
+        input_data_selected = {
+            k: v for k, v in input_data.items()
+            if k in self.metadata["input_data"]
+        }        
+        
+        ## resample input data to hourly
+        for key, value in input_data_selected.items():
+            input_data_selected[key] = self.resample(value, rule="H")        
+        dataset = pd.concat(input_data_selected.values(), axis=1)
+        dataset = dataset.drop(columns = ["INSERTION_TIMESTAMP"])
+
+        # START LOOP - A MODEL FOR EACH HOUR
+        # ----------------------------------
+        for direct_t in range(self.metadata["prediction_ahead"]):
+            dataset_copy = dataset.copy()
+
+            # get inputs and target (estimator and y)
+            self.metadata["single_timestep"] = direct_t
+            estimator, dataset, rescale_info, metadata = self.input_preprocessing(
+                self.metadata, dataset_copy,mode=MODE)
+
+            # prepate for prediction
+            model = self._model_container[direct_t]
+            x_test = estimator
+            # y_test = y
+
+            # predict
+            y_predict = self.predict_and_transform(model, x_test, metadata, rescale_info, direct_t)
+
+
+            # assimilate data for overview plot
+            # ---------------------------------
+            if direct_t == 0:
+                predict_assemble = y_predict
+            else:
+                predict_assemble = pd.concat([predict_assemble, y_predict], axis=1)
+
+        predict_data = self.timeseries_to_dump(predict_assemble)
+        predict_data[0] = predict_data[0].dropna()
+
+        return predict_data, None
+    
+    def check_prediction(self, input_data: InputData, plot:bool = False, **kwargs) -> tuple[list[pd.DataFrame], object]:
+        """Run a prediction with a trained model.
+
+        Args:
+            input_data (InputData): Prediction data.
+
+        Returns:
+            list[pd.DataFrame]: List of dataframes with predictions
+            object: Any other object that can be used for testing. This object will be ignored
+                by the infrastructure
+        """
+        MODE = "check"
+        input_data_selected = {
+            k: v for k, v in input_data.items()
+            if k.replace("DARROW_VITO_PUMP:", "") in self.metadata["input_data"]
+        }        
+
+        dataset = pd.concat(input_data_selected.values(), axis=1)
 
         # START LOOP - A MODEL FOR EACH HOUR
         # ----------------------------------
@@ -1304,7 +1533,7 @@ class FutureOther:
             y_test = y
 
             # predict
-            y_predict, y_test, rsmecalc = self.predict_and_transform(model, x_test, y_test, metadata, rescale_info,
+            y_predict, y_test, rsmecalc = self.compare_true_predicted_y(model, x_test, y_test, metadata, rescale_info,
                                                                 dataset_copy)
 
 
@@ -1383,7 +1612,7 @@ class FutureOther:
 
     @staticmethod
     def load(
-        foldername: PathLike, filename: str, configuration: Configuration, logger: MetaDataLogger
+        self, foldername: PathLike, filename: str, configuration: Configuration, logger: MetaDataLogger
     ) -> ModelInterfaceV4:
         """
         Reads the following files:
@@ -1408,7 +1637,7 @@ class FutureOther:
 
         model.configuration = configuration
         model.logger = logger
-        model.load_metadata(SIM)
+        model.load_metadata(self.SIM)
         model.predict_ahead_hours = model.metadata["prediction_ahead"]  # needed for prediction models
 
         return model

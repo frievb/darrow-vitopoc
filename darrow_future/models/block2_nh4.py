@@ -814,6 +814,7 @@ class FutureNH4:
             time_features_df = self.get_time_dayweek(dataset, time_features)
             # Add these columns to the dataset in one go
             dataset[time_features_df.columns] = time_features_df
+            
         # --------------------
         # 3 - rescale data
         # --------------------
@@ -978,6 +979,7 @@ class FutureNH4:
             input_dim2 = None
 
             return x_val, y_val, input_dim2, estimator, y, dataset, rescale_info, metadata, dataset_ori
+        
         elif mode == "predict":
             estimator, dataset, rescale_info, metadata = self.input_preprocessing_test(metadata, dataset)
             return estimator, dataset, rescale_info, metadata
